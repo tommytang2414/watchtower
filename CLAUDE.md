@@ -223,6 +223,7 @@ sudo journalctl -u watchtower -f
 ### 2026-11-28 — SSH authentication signal probe
 
 - Added dashboard-only SSH journal summaries; scope, privacy boundaries, thresholds and recovery are in `docs/ssh-security.md` and `AGENTS.md`. Production verification is in `AI_HANDOFF.md`.
+- Production `c0d6ef1` deployed through `deploy.ps1`, with code backup, matching source hashes, 29 passing VPS staging tests and localhost HTTP 200. Direct public 8080 is not allowed by current Lightsail port rules; old public-dashboard URL examples do not establish reachability.
 
 ### 2026-11-08 — deploy.ps1 rewritten
 - Targets `~/watchtower/monitor` and the systemd service, backs up first, and refuses a checkout that differs from `origin/main`. The refusal path was tested; a full deploy through the script was not.

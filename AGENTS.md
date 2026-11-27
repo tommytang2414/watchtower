@@ -15,3 +15,4 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 - Added a five-minute probe over a bounded 15-minute SSH journal window, including failure bursts, invalid-user bursts, distributed failures and failure-then-success correlation.
 - Missing access, malformed/truncated input and collection gaps remain errors. Stored summaries contain counts and signal names only.
 - Registered dashboard-only operation, with synthetic regression coverage for detection, redaction, collection limits, checkpoints and notification suppression. Deployment verification is recorded in `AI_HANDOFF.md`.
+- Deployed `c0d6ef1` through `deploy.ps1`; 29 tests passed both locally and in VPS staging, deployed hashes matched, and localhost health/dashboard/API verified. Existing Lightsail rules do not expose port 8080; use the existing SSH access, never open a port implicitly.

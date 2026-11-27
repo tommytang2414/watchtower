@@ -1,36 +1,19 @@
 # AI Handoff
 
-## Current state
+Updated 2026-11-28 HKT by Codex. Branch `main`; deployed application commit `c0d6ef1` via `deploy.ps1`. Local documentation updates follow that runtime commit.
 
-- Branch / commit: `main`; production code at `d83f2b4`.
-- Last agent: Claude
-- Updated: 2026-11-08 HKT
+## Current operation
 
-## Completed
+The owner-approved `vps-ssh-security` probe is live every five minutes over a 15-minute journal window. It records aggregate signals only; notifications and AI triage are disabled for this probe. No access, account, SSH or firewall changes. Rules, limits and maintenance: `docs/ssh-security.md`.
 
-- Audit-2 E01: output probes deployed. Design and later changes: `docs/output-checks.md`.
-- Windows task `WatchtowerRelay` (every 30 min) supplies Mac, Lambda, Windows and GitHub facts.
-- Alert delivery repaired. No alert had ever been delivered before this work.
-- Watchtower runs as systemd service `watchtower`, with restart settings matching the Taker units.
-- `winwin-autopost-gha` reads through the relay's `gh` login.
-- AI diagnosis (`relay/triage.py`) is live: one read-only run per new alert, report emailed to the owner.
+Existing output probes, relay and alert behavior remain in place. `docs/output-checks.md` owns their gaps. SmartFlow legacy cron is not probed; `mac-asset-radar` remains excluded from AI diagnosis. Old key-rotation and Telegram follow-ups remain separate owner decisions.
 
-## Verification
+## Verification and recovery
 
-- `python -m unittest discover -s tests`: 20 pass on Windows Python 3.12 and the VPS venv (3.10).
-- Synthetic stale `relay.json` on production: one alert 16:32 HKT, dedup 16:47, `RECOVERED` 17:02. No other probe alerted; the four known-bad alerts were not re-sent; Win Win probes up.
-- systemd: enabled, active, one uvicorn, new rows for all 20 probes, no alerts re-sent. Crash restart tested with `kill -9`; a full reboot was not.
-- Triage: canary tests refused writes, shell, web, `.env` and out-of-project reads. Three real diagnoses reached the inbox, and a later run did not repeat them. The logged-out path pauses and emails a reminder.
+29 synthetic tests passed on Windows and in a separate VPS staging directory using the production Python 3.10 venv. Existing deployed source matched baseline `ed98223` before deployment; changed runtime files match `c0d6ef1` after deployment. The service is active, localhost `/health` returns 200, and dashboard/API contain the aggregate SSH row. Startup 04:05 HKT and natural 04:10 HKT ticks both returned `no_signal`, with zero malformed records and zero SSH alert rows. Receipt: `evidence/ssh-rollout-20261128/live-verification.json`.
 
-## Decisions / constraints
+Backup: `~/watchtower/backups/monitor-code-20261128-040520.tgz`. Candidate/staging and local `evidence/ssh-rollout-20261128/` are retained; nothing was deleted. Direct public port 8080 is unavailable: Lightsail readback allows only 22/443. Verified dashboard/API through SSH; no firewall rule was changed.
 
-- The repo is public: no LAN address, employer asset name or secret. Mac settings stay in `RELAY_*` keys in local `.env`.
-- SmartFlow legacy cron is not probed. `mac-asset-radar` is excluded from AI diagnosis.
+## Next step
 
-## Next handoff
-
-- The local checkout is clean and synced with `origin/main`; the old `CLAUDE.md` hunk containing a Resend key was discarded on owner approval (the key remains in both `.env` files). Deploy with `deploy.ps1`, which refuses a checkout that differs from `origin/main`. Its full deploy path has not been run yet.
-- After the 2026-11-14 reboot, confirm the service is active and no alert was re-sent; a full reboot is still untested.
-- Key counts for five jobs need writer changes in their own projects: see "Key counts not yet covered" in `docs/output-checks.md`.
-- AI diagnosis claims are unverified; each owning project's session should confirm before fixing.
-- Follow-ups: set a Telegram chat ID, rotate exposed credentials (R01).
+Review future `security_signal` or `collection_error` rows against their actual time windows. Website request/WAF telemetry is not connected. Do not describe SSH indicators as proof of compromise or website coverage. Keep raw journal data and private infrastructure details out of this public repository.
