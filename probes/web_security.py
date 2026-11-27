@@ -1,6 +1,7 @@
 """Aggregate website traffic indicators; no client records, enforcement or notifications."""
 import asyncio
 from collections import Counter
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -77,10 +78,11 @@ def evaluate(report, config, now):
         signals.append('request_volume')
     summary = {'requests': total, 'mitigated': mitigated, 'sensitive_path_requests': sum(probes.values()),
                'rule_matches': sum(rules.values())}
+    window = '..'.join(datetime.fromtimestamp(t, timezone.utc).isoformat() for t in (start, end))
     return {'up': not signals, 'conclusion': 'security_signal' if signals else 'no_signal',
             'matched_keywords': signals, 'counts': summary, 'rule_version': RULE_VERSION,
             'window_start': start, 'window_end': end,
-            'error_message': f'{RULE_VERSION}; window=30m; requests={total}; mitigated={mitigated}; '
+            'error_message': f'{RULE_VERSION}; window={window}; requests={total}; mitigated={mitigated}; '
                              f'probe_paths={summary["sensitive_path_requests"]}; '
                              f'signals={",".join(signals) or "none"}; indicators only, not proof of compromise'}
 

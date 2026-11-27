@@ -37,6 +37,7 @@ class WebSecurityTests(unittest.TestCase):
         self.assertEqual(result['conclusion'],'security_signal')
         self.assertEqual(set(result['matched_keywords']),{'waf_mitigation','waf_rule_match','sensitive_path_probe','mitigation_burst','request_volume'})
         self.assertEqual(result['counts']['requests'],1050)
+        self.assertIn('window=2027-',result['error_message'])
         self.assertNotIn('example.invalid',json.dumps(result))
 
     def test_empty_valid_scope_is_quiet(self):

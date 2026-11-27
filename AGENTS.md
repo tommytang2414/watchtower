@@ -12,6 +12,11 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-11-28 — Preserve exact website observation windows
+
+- Persist both UTC window endpoints in each dashboard/database summary so delayed rolling observations can be investigated without inferring their times from collection time.
+- Initial deployment `b431621` passed health/source verification and received real mitigation/probe-path aggregates. The timestamp follow-up passed nine focused local and 38 VPS tests; final deployment receipt follows in the handoff.
+
 ### 2026-11-28 — Aggregate website request and WAF detection
 
 - Added exact-scope Vercel action/rule collection, sensitive-path indicators, mitigation/volume thresholds and a dashboard-only five-minute probe.
