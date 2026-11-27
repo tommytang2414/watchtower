@@ -220,6 +220,10 @@ sudo journalctl -u watchtower -f
 
 ## Changelog
 
+### 2026-11-28 — SSH authentication signal probe
+
+- Added dashboard-only SSH journal summaries; scope, privacy boundaries, thresholds and recovery are in `docs/ssh-security.md` and `AGENTS.md`. Production verification is in `AI_HANDOFF.md`.
+
 ### 2026-11-08 — deploy.ps1 rewritten
 - Targets `~/watchtower/monitor` and the systemd service, backs up first, and refuses a checkout that differs from `origin/main`. The refusal path was tested; a full deploy through the script was not.
 
