@@ -25,3 +25,12 @@ Test the collector with `python -B relay/web_security.py --print` (no upload). R
 Latest local receipts: `evidence/web-security/latest.json` and `upload.json`. The VPS stores only the aggregate heartbeat plus `data/web-security-state.json`. To roll back, stop/disable the new collector task and restore the recorded Watchtower code backup; preserve credentials, database and evidence. Restore the previous config only if its scope changed. Existing SSH and other probes are unaffected.
 
 Official references verified 2026-11-28: [Vercel CLI firewall](https://vercel.com/docs/cli/firewall) and [Vercel firewall log interpretation](https://vercel.com/academy/vercel-firewall/read-the-logs). Actual read-only queries verified capability under the existing account; no paid upgrade or log drain was needed.
+
+
+## Verified operation — 2026-11-28 HKT
+
+Production runs `feb14c2` after initial `b431621`. All deployed source hashes matched the candidate; health, dashboard and API responded successfully through existing SSH. 38 tests passed both locally and in VPS staging, with nine focused local checks after the exact-window change. No public port or WAF rule was changed.
+
+`WatchtowerWebSecurity` readback confirms five-minute repetition, Limited/Interactive principal, hidden pythonw, IgnoreNew, StartWhenAvailable and four-minute cap. Manual task trigger and natural 04:42:56/04:47:57 runs exited 0 and uploaded complete scoped aggregates. VPS startup 04:43:48 and natural 04:48:48 ticks were recorded; the latter observed the 04:10-04:40 HKT window: 162 requests, 71 mitigation actions and three sensitive-path requests. These are overlapping-window indicators, not confirmed exploitation or unique incident counts. Existing SSH continued at the same natural tick; web alert rows remained zero.
+
+Receipts: `evidence/web-rollout-20261128/{baseline.json,final-startup-verification.json,natural-probe-verification.json,task-verification.json,task.xml,second-natural-task-aggregate.json}`. CLI discovery/query receipts and staging packages are retained. No task artifacts were deleted. Latest code rollback `~/watchtower/backups/monitor-code-20261128-044333.tgz` restores the first web version; `monitor-code-20261128-044116.tgz` restores the pre-web version. Disable the collector task for a full web-monitoring rollback and preserve runtime configuration/database/evidence.

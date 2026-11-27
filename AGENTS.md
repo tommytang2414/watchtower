@@ -12,6 +12,12 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-11-28 — Website telemetry production verified
+
+- Deployed `b431621`, then exact-window fix `feb14c2`, through the existing production script. Final deployed source hashes, localhost health and dashboard/API matched; 38 local/VPS checks and nine focused window checks passed.
+- Limited interactive-user task `WatchtowerWebSecurity` runs every five minutes; natural 04:42/04:47 HKT runs exited 0 and uploaded complete scoped counts. VPS startup 04:43 and natural 04:48 HKT ticks recorded mitigation/path-probe indicators with exact window endpoints; zero web notification rows.
+- Latest rollback is `~/watchtower/backups/monitor-code-20261128-044333.tgz`; earlier `monitor-code-20261128-044116.tgz` restores the pre-web runtime. Receipts retained under ignored `evidence/web-rollout-20261128/`; no firewall or website deployment change.
+
 ### 2026-11-28 — Preserve exact website observation windows
 
 - Persist both UTC window endpoints in each dashboard/database summary so delayed rolling observations can be investigated without inferring their times from collection time.
