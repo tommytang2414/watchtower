@@ -8,7 +8,15 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 - Run `python -B -m unittest discover -s tests` in an environment with `requirements.txt` installed. Synthetic tests must not invoke live attacks or real notifications.
 - The public repository must contain no credentials or private infrastructure details. Ignored `evidence/` holds local deployment receipts.
 
+- Website request/WAF collection uses the separate five-minute `WatchtowerWebSecurity` task and `probes/web_security.py`. Read `docs/web-security.md` for scope, privacy, stale/gap behavior and recovery. Actual scope config stays in ignored `data/`; the CLI lock stays under `relay/vercel-cli/`, installed under ignored `tools/`.
+
 ## Changelog
+
+### 2026-11-28 — Aggregate website request and WAF detection
+
+- Added exact-scope Vercel action/rule collection, sensitive-path indicators, mitigation/volume thresholds and a dashboard-only five-minute probe.
+- Validate scope/window/counter consistency, truncation, stale reports and gaps; do not infer quiet results from missing data. Existing SSH, relay, notification and triage behavior remains in place.
+- Added pinned local CLI setup and a limited-user task installer. Verification and deployment receipt are recorded in `AI_HANDOFF.md`; no website/WAF enforcement changes.
 
 ### 2026-11-28 — Aggregate SSH authentication monitoring
 

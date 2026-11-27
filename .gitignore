@@ -9,3 +9,6 @@ __pycache__/
 /data/ssh-security-state.json
 /data/ssh-security-state.tmp
 /evidence/
+/tools/
+/data/web-security-*.json
+/data/web-security-*.tmp

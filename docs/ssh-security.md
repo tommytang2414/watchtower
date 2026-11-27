@@ -18,4 +18,4 @@ The synthetic suite covers bursts, legitimate logins, account/source/time correl
 
 Before deployment, compare existing deployed source with the expected Git baseline, test the candidate using the VPS venv in a separate staging directory, then use `deploy.ps1` from clean committed `origin/main`. Verify `/health`, the dashboard/API aggregate and a subsequent natural five-minute tick. Preserve the generated code backup. Rollback restores that backup and restarts `watchtower`; do not restore or delete `.env`, database records or the journal. The harmless unreferenced new module/state may remain after rollback.
 
-Website request and WAF telemetry is a separate, unconnected source. This probe must never be described as website attack coverage.
+Website request and WAF telemetry is a separate source described in `docs/web-security.md`. This SSH probe must never be described as website attack coverage.

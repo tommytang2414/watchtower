@@ -1,19 +1,11 @@
 # AI Handoff
 
-Updated 2026-11-28 HKT by Codex. Branch `main`; deployed application commit `c0d6ef1` via `deploy.ps1`. Local documentation updates follow that runtime commit.
+Updated 2026-11-28 HKT by Codex. Branch `main`; entry `f4f4674`. Website telemetry implementation is the commit containing this handoff. Production currently runs `c0d6ef1`; deployment receipt follows verification.
 
-## Current operation
+The authorized website adapter reads only existing Vercel action/rule aggregates for WinWin apex/www. The separate limited-user `WatchtowerWebSecurity` task collects every five minutes; the VPS probe is dashboard-only. No WAF rule, authentication, billing, website deployment, IP block, notification or AI triage change. Details and rollback: `docs/web-security.md`. Existing SSH/output/relay behavior remains in place.
 
-The owner-approved `vps-ssh-security` probe is live every five minutes over a 15-minute journal window. It records aggregate signals only; notifications and AI triage are disabled for this probe. No access, account, SSH or firewall changes. Rules, limits and maintenance: `docs/ssh-security.md`.
+38 synthetic tests passed locally and in separate VPS staging with production Python 3.10. Read-only live collection returned complete scoped aggregates (including provider mitigation). All 12 existing runtime files matched baseline `c0d6ef1` after newline normalization. Evidence: `evidence/web-rollout-20261128/`; baseline and staging receipts retained. Independent review's timing concern was fixed by limiting configuration to two hosts.
 
-Existing output probes, relay and alert behavior remain in place. `docs/output-checks.md` owns their gaps. SmartFlow legacy cron is not probed; `mac-asset-radar` remains excluded from AI diagnosis. Old key-rotation and Telegram follow-ups remain separate owner decisions.
+Private `data/web-security-config.json` and ignored CLI/tools/evidence remain local. Do not commit scope IDs or credentials. Collector requires existing local Vercel login and `vps` SSH access; it stores counts only. Initial source discovery receipts: `evidence/web-telemetry-20261128/`. No deletion performed.
 
-## Verification and recovery
-
-29 synthetic tests passed on Windows and in a separate VPS staging directory using the production Python 3.10 venv. Existing deployed source matched baseline `ed98223` before deployment; changed runtime files match `c0d6ef1` after deployment. The service is active, localhost `/health` returns 200, and dashboard/API contain the aggregate SSH row. Startup 04:05 HKT and natural 04:10 HKT ticks both returned `no_signal`, with zero malformed records and zero SSH alert rows. Receipt: `evidence/ssh-rollout-20261128/live-verification.json`.
-
-Backup: `~/watchtower/backups/monitor-code-20261128-040520.tgz`. Candidate/staging and local `evidence/ssh-rollout-20261128/` are retained; nothing was deleted. Direct public port 8080 is unavailable: Lightsail readback allows only 22/443. Verified dashboard/API through SSH; no firewall rule was changed.
-
-## Next step
-
-Review future `security_signal` or `collection_error` rows against their actual time windows. Website request/WAF telemetry is not connected. Do not describe SSH indicators as proof of compromise or website coverage. Keep raw journal data and private infrastructure details out of this public repository.
+Next: commit/push candidate, provision the approved scope file/aggregate heartbeat, deploy via `deploy.ps1`, register the task and verify task readback plus startup/natural five-minute probe ticks. Keep public port 8080 closed; inspect health/dashboard through existing SSH. Historical SSH rollback is `~/watchtower/backups/monitor-code-20261128-040520.tgz`.

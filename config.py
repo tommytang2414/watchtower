@@ -90,6 +90,9 @@ OUTPUT_PROBES = [
 SECURITY_PROBES = [{
     "name": "vps-ssh-security", "type": "ssh_security", "target": "VPS SSH authentication journal",
     "interval_minutes": 5, "alert_on": [], "notifications_enabled": False,
+}, {
+    "name": "winwin-web-security", "type": "web_security", "target": "Website request and WAF aggregates",
+    "interval_minutes": 5, "alert_on": [], "notifications_enabled": False,
 }]
 
 PROBES = HTTP_PROBES + GITHUB_PROBES + OUTPUT_PROBES + SECURITY_PROBES

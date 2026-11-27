@@ -32,6 +32,7 @@ from storage import (
 from alerter import send_alert, send_recovered
 from probes import run_http_probe, run_github_actions_probe, run_log_parser_probe, run_output_probe
 from probes.ssh_security import run_ssh_security_probe
+from probes.web_security import run_web_security_probe
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -101,6 +102,8 @@ async def run_probe(probe: dict) -> dict:
         return await run_output_probe(probe)
     elif ptype == "ssh_security":
         return await run_ssh_security_probe(probe)
+    elif ptype == "web_security":
+        return await run_web_security_probe(probe)
     elif ptype == "log_parser":
         return await run_log_parser_probe(
             log_path=probe["log_path"],
