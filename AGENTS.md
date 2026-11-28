@@ -15,6 +15,7 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 ### 2026-11-28 — Private monitoring rollout verified
 
 - Deployed6293aa7 through the existing production script. 47 local/VPS tests passed; deployed file hashes, JSON health and startup/natural11:19HKT probes verified. Windows natural11:17 collector exited0.
+- Final Scanner run `afecddb44c8d44dfbb6367819553b702` reached the VPS; read-only probe evaluation preserves scan_partial / CURRENT rules. Natural collector 11:37:57 exited 0; VPS natural probe 11:39:46 consumed the same run with health ok (`final-natural-receipt.json`). Receipt: `evidence/reliability-rollout-20261128/final-scanner-receipt.json`.
 - Real scan_partial notification was accepted and provider-delivered to the existing owner recipient; no phone-receipt claim. Receipts: ignored evidence/reliability-rollout-20261128. Rollback monitor-code-20261128-111430.tgz preserves configuration/database/state.
 
 ### 2026-11-28 — Reliable private security notifications and daily-result monitoring
