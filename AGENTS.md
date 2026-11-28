@@ -12,6 +12,12 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-11-28 — Dependency candidate staging verified
+
+- Prepared a separate three-package candidate; 47 Windows and 47 isolated Linux tests passed, all 40 installed versions match and pip check succeeds. Production remains unchanged pending explicit cutover approval.
+- Old VPS pip22 hash mode mishandles the PyJWT extra: install the complete exact hash-locked list with --no-deps, then require pip check and version parity. Do not use unlocked deploy.ps1 for this dependency-only change. Private candidate/rollback plan is referenced in AI_HANDOFF.md.
+
+
 ### 2026-11-28 — Exact dependency source inventory
 
 - Added `requirements.lock` with exact versions, artifact hashes and source-declaration drift binding. Scope and remaining runtime boundaries: `DEPENDENCY_INVENTORY.md`. Resolution and Scanner parsing verified; no installed-package or deployment change.
