@@ -3,7 +3,7 @@
 Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/User/AGENTS.md`.
 
 - Production is the existing `watchtower` systemd service. `deploy.ps1` requires committed code matching `origin/main`, backs up code, preserves `.env` and the database, then restarts and checks health.
-- SSH telemetry is implemented in `probes/ssh_security.py`; its scope, thresholds and recovery are in `docs/ssh-security.md`. It is dashboard-only. Keep `notifications_enabled=False` unless the owner expands notification scope.
+- SSH telemetry is implemented in `probes/ssh_security.py`; its scope, thresholds and recovery are in `docs/ssh-security.md`. Owner-approved private aggregate notifications and daily Scanner reliability checks are documented in `docs/monitor-reliability.md`. Keep credentials and recipient settings unchanged.
 - Raw authentication messages, addresses and usernames must not enter stored results, source control, model prompts or external notifications. The state file contains only the last collection time and rule version.
 - Run `python -B -m unittest discover -s tests` in an environment with `requirements.txt` installed. Synthetic tests must not invoke live attacks or real notifications.
 - The public repository must contain no credentials or private infrastructure details. Ignored `evidence/` holds local deployment receipts.
@@ -11,6 +11,13 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 - Website request/WAF collection uses the separate five-minute `WatchtowerWebSecurity` task and `probes/web_security.py`. Read `docs/web-security.md` for scope, privacy, stale/gap behavior and recovery. Actual scope config stays in ignored `data/`; the CLI lock stays under `relay/vercel-cli/`, installed under ignored `tools/`.
 
 ## Changelog
+
+### 2026-11-28 — Reliable private security notifications and daily-result monitoring
+
+- Added per-rule security alerts, collection-error isolation, provider-accepted recovery retries and health visibility for failed delivery or probe pipelines. Corrected configured HTTP latency thresholds.
+- Added daily Scanner artifact heartbeat over the existing five-minute collector, 26-hour run freshness and 15-minute relay freshness. Partial scans remain visible; missing evidence never implies success.
+- Only actionable SSH bursts/correlation and web mitigation/volume bursts notify the existing private channel. These alerts stay outside AI triage. Rollout evidence follows in the handoff.
+
 
 ### 2026-11-28 — Pin AWS relay and triage to the existing default profile
 

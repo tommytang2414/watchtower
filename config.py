@@ -72,9 +72,7 @@ OUTPUT_PROBES = [
     # Windows relay (relay/relay.py -> ~/watchtower/heartbeats/relay.json)
     _output("watchtower-relay", "relay_heartbeat", "Windows WatchtowerRelay task"),
     _output("short-alpha-lambda", "relay_lambda", "Lambda short-alpha-agent"),
-    # Runs at each Windows logon, so the age limit is generous.
-    _output("devops-scanner", "relay_win_task", "Windows task DevOpsScanner",
-            task_name="DevOpsScanner", max_age_hours=14 * 24),
+    # Daily artifact health is checked separately; task exit 2 means incomplete coverage.
     # Runs twice a day Mon-Sat; 50 h spans Sunday.
     _output("winwin-autopost-gha", "relay_gha", "GitHub Actions exchange-website daily-rate-card.yml", max_age_hours=50),
     _launchd("mac-smartflow-research", "com.smartflow.research.daily", 26),
@@ -89,13 +87,22 @@ OUTPUT_PROBES = [
 
 SECURITY_PROBES = [{
     "name": "vps-ssh-security", "type": "ssh_security", "target": "VPS SSH authentication journal",
-    "interval_minutes": 5, "alert_on": [], "notifications_enabled": False,
+    "interval_minutes": 5, "notifications_enabled": True,
+    "alert_on": ["collection_error", "failure_then_success", "failure_burst_sources",
+                 "invalid_user_burst_sources", "distributed_failure_burst"],
 }, {
     "name": "winwin-web-security", "type": "web_security", "target": "Website request and WAF aggregates",
-    "interval_minutes": 5, "alert_on": [], "notifications_enabled": False,
+    "interval_minutes": 5, "notifications_enabled": True,
+    "alert_on": ["collection_error", "mitigation_burst", "request_volume"],
+}, {
+    "name": "devops-scanner", "type": "scanner_health", "target": "Daily Scanner result heartbeat",
+    "interval_minutes": 5, "notifications_enabled": True,
+    "alert_on": ["collection_error", "scan_partial", "scan_failed", "rules_not_current"],
 }]
 
 PROBES = HTTP_PROBES + GITHUB_PROBES + OUTPUT_PROBES + SECURITY_PROBES
+for probe in SECURITY_PROBES:
+    probe['triage_enabled'] = False
 
 # ─── Alert settings ────────────────────────────────────────────────────────────
 

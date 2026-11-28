@@ -12,7 +12,7 @@ Queries cover closed five-minute buckets, with a five-minute ingestion delay. Co
 
 Provider filters, windows, granularity, time-series totals, action totals and required dimensions are checked. Unknown actions, malformed counters, a top list reaching 100 rows, missing dimensions, inconsistent subsets, CLI errors, source/config mismatch and telemetry older than 15 minutes fail closed. The VPS records gaps and rejects older-window replay. A successfully queried zero-traffic window is `no_signal`, not evidence of site safety. No backfill runs after the PC is offline.
 
-Only counters, rule IDs and host identity pass through the relay; raw requests, client IPs, user agents, query strings and bodies are never requested. Dashboard rows contain counts and signal names. Notifications and AI triage are disabled. Local/VPS login state, SSH and private scope configuration are trusted; this does not defend against an already compromised collector host or service account.
+Only counters, rule IDs and host identity pass through the relay; raw requests, client IPs, user agents, query strings and bodies are never requested. Dashboard rows contain counts and signal names. Owner-approved private notifications now cover collection errors, mitigation bursts and volume bursts; AI triage remains disabled. See `monitor-reliability.md`. Local/VPS login state, SSH and private scope configuration are trusted; this does not defend against an already compromised collector host or service account.
 
 ## Setup and recovery
 

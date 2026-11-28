@@ -18,6 +18,19 @@ CLI = ROOT / 'tools/vercel-cli/node_modules/vercel/dist/vc.js'
 OUTPUT = ROOT / 'evidence/web-security/latest.json'
 PROBE_QUERY = ' OR '.join(f'requestPath:"{p}"' for p in
                           ('/.env', '/.git/config', '/wp-login.php', '/xmlrpc.php', '/actuator/env'))
+SCANNER_REPORT = ROOT.parent / 'DevOps-Scanner/evidence/daily-detection/latest.json'
+
+
+def scanner_heartbeat(path=SCANNER_REPORT):
+    try:
+        if path.stat().st_size > 2 * 1024 * 1024:
+            raise ValueError('Oversize daily report')
+        row = json.loads(path.read_text(encoding='utf-8'))
+        return {'schema_version': 1, 'run_id': Path(row['run']).name,
+                'generated_at': row['generated_at'], 'status': row['status'],
+                'rehearsal': row['rehearsal'], 'rule_status': row.get('rule_review', {}).get('status')}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        return {'schema_version': 1, 'error_kind': type(exc).__name__}
 
 
 def command(args, stdin=None):
@@ -116,6 +129,7 @@ def main():
     try:
         config = json.loads(CONFIG.read_text(encoding='utf-8'))
         report = collect(config)
+        report['scanner'] = scanner_heartbeat()
         payload = json.dumps(report, indent=2)
         temp = OUTPUT.with_suffix('.tmp'); temp.write_text(payload,encoding='utf-8'); temp.replace(OUTPUT)
         if '--print' in sys.argv:

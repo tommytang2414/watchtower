@@ -267,3 +267,6 @@ sudo journalctl -u watchtower -f
 - Telegram + Resend alerting with 4-hour dedup
 - Dark-themed HTML dashboard
 - WinWinAutoPost retry decorator (3x, 30s backoff) + FINAL_STATUS line
+
+
+Owner-approved security notifications and daily Scanner artifact health (28 November 2026): see `docs/monitor-reliability.md`. Notifications remain aggregate-only, use existing recipient credentials and exclude the AI triage route. `/health` JSON now reports scheduler/probe/delivery degradation; HTTP 200 alone is insufficient acceptance.

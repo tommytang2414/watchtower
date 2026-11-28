@@ -4,6 +4,8 @@ FastAPI app + APScheduler. Run probes periodically and store results.
 """
 import asyncio
 import logging
+import time
+import re
 from datetime import datetime, timezone, timedelta
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -33,11 +35,13 @@ from alerter import send_alert, send_recovered
 from probes import run_http_probe, run_github_actions_probe, run_log_parser_probe, run_output_probe
 from probes.ssh_security import run_ssh_security_probe
 from probes.web_security import run_web_security_probe
+from probes.scanner_health import run_scanner_health_probe
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 scheduler = AsyncIOScheduler(timezone="Asia/Hong_Kong")
+probe_runtime = {}
 
 
 # ─── Probe dispatch ────────────────────────────────────────────────────────────
@@ -57,8 +61,10 @@ def should_alert(probe: dict, check_result: dict) -> Optional[str]:
     # HTTP-specific checks
     if probe["type"] == "http":
         rt_ms = check_result.get("response_time_ms") or 0
-        if rt_ms > probe.get("timeout_seconds", 10) * 1000 and "slow" in alert_on:
-            return f"slow_{probe['timeout_seconds']}s"
+        for kind in alert_on:
+            match = re.fullmatch(r"slow_(\d+)s", kind)
+            if match and rt_ms > int(match.group(1)) * 1000:
+                return kind
 
         if check_result.get("stale") and "stale" in alert_on:
             return "stale"
@@ -104,6 +110,8 @@ async def run_probe(probe: dict) -> dict:
         return await run_ssh_security_probe(probe)
     elif ptype == "web_security":
         return await run_web_security_probe(probe)
+    elif ptype == "scanner_health":
+        return await run_scanner_health_probe(probe)
     elif ptype == "log_parser":
         return await run_log_parser_probe(
             log_path=probe["log_path"],
@@ -114,6 +122,36 @@ async def run_probe(probe: dict) -> dict:
 
 
 async def check_and_alert(probe: dict):
+    name = probe['name']
+    try:
+        delivery = await _check_and_alert(probe)
+        probe_runtime[name] = {'finished_at': time.time(), 'status': 'notification_failed' if delivery is False else 'completed'}
+    except Exception as exc:
+        probe_runtime[name] = {'finished_at': time.time(), 'status': 'failed', 'error_kind': type(exc).__name__}
+        logger.error('Probe pipeline failed: %s (%s)', name, type(exc).__name__)
+
+
+def alert_states(probe, result):
+    """Return active and provably cleared types; missing telemetry clears nothing."""
+    if probe['type'] in {'ssh_security', 'web_security', 'scanner_health'}:
+        allowed = set(probe.get('alert_on', []))
+        conclusion = result.get('conclusion')
+        if conclusion == 'collection_error' or conclusion not in {'security_signal', 'no_signal', 'scan_partial', 'scan_failed'}:
+            return {'collection_error'} & allowed, set()
+        active = set(result.get('matched_keywords') or []) & allowed
+        cleared = allowed - active
+        # Prior task-exit alerts are cleared only by a fresh, fully completed result.
+        if probe['type'] == 'scanner_health' and not active and result.get('up') is True:
+            cleared.add('bad_output')
+        return active, cleared
+    current = should_alert(probe, result)
+    healthy = result.get('up') is True
+    if probe['type'] == 'github_actions':
+        healthy = healthy and result.get('conclusion') == 'success'
+    return ({current}, set()) if current else (set(), set(probe.get('alert_on', [])) if healthy else set())
+
+
+async def _check_and_alert(probe: dict):
     """Run a probe, record result, fire or resolve alerts."""
     name = probe["name"]
     logger.info(f"Running probe: {name}")
@@ -121,8 +159,8 @@ async def check_and_alert(probe: dict):
     try:
         result = await run_probe(probe)
     except Exception as e:
-        logger.error(f"Probe {name} raised exception: {e}")
-        result = {"up": False, "error_message": str(e)}
+        logger.error('Probe %s raised %s', name, type(e).__name__)
+        result = {"up": False, "conclusion": "collection_error", "error_message": f"Probe unavailable ({type(e).__name__})"}
 
     # Output checks that cannot judge right now neither alert nor resolve.
     if result.get("skip"):
@@ -144,14 +182,14 @@ async def check_and_alert(probe: dict):
         matched_keywords=result.get("matched_keywords"),
     )
 
-    # Security telemetry is dashboard-only until an external notification scope is approved.
+    # Explicit per-probe opt-out remains available.
     if probe.get("notifications_enabled") is False:
         return
 
     # Determine if alert should fire
-    alert_type = should_alert(probe, result)
-
-    if alert_type:
+    active, cleared = alert_states(probe, result)
+    delivered = True
+    for alert_type in sorted(active):
         # Check dedup cooldown
         unresolved = await get_unresolved_alert(name, alert_type)
         if not unresolved:
@@ -160,21 +198,18 @@ async def check_and_alert(probe: dict):
                 await upsert_alert(name, alert_type)
                 logger.warning(f"ALERT fired: {name} [{alert_type}]")
             else:
+                delivered = False
                 logger.error(f"ALERT NOT DELIVERED, will retry: {name} [{alert_type}]")
         else:
             logger.info(f"Alert suppressed (dedup): {name} [{alert_type}]")
-    else:
-        # Probe succeeded — check if we need to send RECOVERED
-        was_down = await get_unresolved_alert(name, "down")
-        was_failure = await get_unresolved_alert(name, "failure")
-        was_keyword = await get_unresolved_alert(name, "keyword_found")
-
-        for alert_type_resolve in ["down", "failure", "keyword_found", "stale", "slow_5s", "slow_10s", "content_missing", "bad_output"]:
-            resolved = await resolve_alert(name, alert_type_resolve)
-            if resolved:
-                await send_recovered(probe, result)
-                logger.info(f"RECOVERED alert sent: {name}")
-                break
+    for kind in sorted(cleared):
+        if await get_unresolved_alert(name, kind):
+            if await send_recovered(probe, {**result, 'recovered_alert_type': kind}):
+                await resolve_alert(name, kind)
+                logger.info('RECOVERED notification accepted: %s [%s]', name, kind)
+            else:
+                delivered = False
+    return delivered
 
 
 async def run_all_probes():
@@ -237,13 +272,20 @@ async def dashboard():
 @app.get("/health")
 async def health():
     """Self health check."""
-    return {"status": "ok", "time": datetime.now(timezone(timedelta(hours=8))).isoformat()}
+    now = time.time()
+    incomplete = [p['name'] for p in PROBES if p['name'] not in probe_runtime
+                  or probe_runtime[p['name']]['status'] != 'completed'
+                  or now - probe_runtime[p['name']]['finished_at'] > p.get('interval_minutes', 5) * 120 + 60]
+    return {"status": "ok" if scheduler.running and not incomplete else "degraded",
+            "time": datetime.now(timezone(timedelta(hours=8))).isoformat(),
+            "scheduler_running": scheduler.running, "stale_or_failed_probes": incomplete}
 
 
 @app.get("/api/alerts/open")
 async def api_open_alerts():
     """Unresolved alerts; read by the relay's AI triage."""
-    return await get_open_alerts()
+    excluded = {p['name'] for p in PROBES if p.get('triage_enabled') is False}
+    return [row for row in await get_open_alerts() if row['probe_name'] not in excluded]
 
 
 @app.get("/api/checks")
