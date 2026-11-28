@@ -106,7 +106,7 @@ def collect_evidence(job: dict, s: dict) -> str:
         out = run(mac_ssh(s) + [cmd], timeout=60)
     elif kind == "lambda":
         start = int((time.time() - 7 * 86400) * 1000)
-        out = run(["aws", "logs", "filter-log-events", "--region", s["RELAY_AWS_REGION"],
+        out = run(["aws", "--profile", "default", "logs", "filter-log-events", "--region", s["RELAY_AWS_REGION"],
                    "--log-group-name", "/aws/lambda/short-alpha-agent", "--start-time", str(start),
                    "--filter-pattern", '?"Full scan done" ?"Price check unavailable" ?ERROR ?Traceback',
                    "--query", "events[-60:].message", "--output", "text"], timeout=120)

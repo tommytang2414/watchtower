@@ -128,7 +128,7 @@ def collect_mac(s: dict) -> dict:
 
 
 def _filter_messages(region: str, pattern: str, start_ms: int) -> list[str]:
-    out = run(["aws", "logs", "filter-log-events", "--region", region, "--log-group-name", LAMBDA_LOG_GROUP,
+    out = run(["aws", "--profile", "default", "logs", "filter-log-events", "--region", region, "--log-group-name", LAMBDA_LOG_GROUP,
                "--start-time", str(start_ms), "--filter-pattern", pattern,
                "--query", "events[].message", "--output", "json"], timeout=120)
     return json.loads(out or "[]") or []

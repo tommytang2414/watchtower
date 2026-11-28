@@ -12,6 +12,13 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-11-28 — Pin AWS relay and triage to the existing default profile
+
+- Both CloudWatch CLI paths now explicitly select default; filters, log scope, queries, aggregate results, uploads and notification behavior are unchanged. The next existing local relay cycle reads these scripts; no VPS deployment or task edit is required.
+- Installed-source synthetic checks and live isolated relay/triage log reads passed without upload, diagnosis or email. The unrelated output-check suite could not start locally because aiosqlite is absent; no dependency changes made.
+- AWS policy activation and restricted/natural-cycle acceptance remain pending the Owner transition recorded privately by SEC-02. Do not equate successful log access with healthy Short Alpha business output.
+
+
 ### 2026-11-28 — Website telemetry production verified
 
 - Deployed `b431621`, then exact-window fix `feb14c2`, through the existing production script. Final deployed source hashes, localhost health and dashboard/API matched; 38 local/VPS checks and nine focused window checks passed.

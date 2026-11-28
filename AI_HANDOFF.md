@@ -11,3 +11,5 @@ Evidence: `evidence/web-rollout-20261128/`, including source/health, task and na
 Existing output/relay exceptions remain in `docs/output-checks.md`; SmartFlow legacy cron unprobed, asset-radar AI diagnosis excluded, older key-rotation/Telegram decisions remain separate. Public port 8080 stays closed.
 
 Next: review actual future indicators or collection errors and tune thresholds only with evidence. No new external notifications or automatic blocking. DevOps-Scanner's separate daily source run completed 27/27 declared scopes; dependency/EPSS gaps remain there.
+
+AWS relay update (SEC-02, 2026-11-28, main after 4b26ad0): explicit default profile applied to relay/triage; synthetic and real isolated log reads passed. IAM restriction/natural-cycle acceptance remain pending Owner login. VPS release unchanged. See C:/Users/User/ai-cloud-security-reviewer/AWS_ACCESS_ROLLOUT.md; local output-check suite lacked aiosqlite.
