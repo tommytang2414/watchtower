@@ -12,6 +12,11 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-11-28 — Private monitoring rollout verified
+
+- Deployed6293aa7 through the existing production script. 47 local/VPS tests passed; deployed file hashes, JSON health and startup/natural11:19HKT probes verified. Windows natural11:17 collector exited0.
+- Real scan_partial notification was accepted and provider-delivered to the existing owner recipient; no phone-receipt claim. Receipts: ignored evidence/reliability-rollout-20261128. Rollback monitor-code-20261128-111430.tgz preserves configuration/database/state.
+
 ### 2026-11-28 — Reliable private security notifications and daily-result monitoring
 
 - Added per-rule security alerts, collection-error isolation, provider-accepted recovery retries and health visibility for failed delivery or probe pipelines. Corrected configured HTTP latency thresholds.

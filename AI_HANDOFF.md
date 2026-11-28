@@ -1,13 +1,13 @@
 # AI Handoff
 
-Updated 28 November 2026 HKT by Codex. Branch main; startup 9adc11a includes another chat's relay/triage AWS-profile fix. Current Git HEAD is authoritative.
+Updated 28 November 2026 11:22 HKT by Codex. Branch main; production implementation6293aa7, following unrelated owner commit9adc11a. Git HEAD is authoritative.
 
-Owner-approved Scanner items 4–6 add aggregate per-rule SSH/web private notifications, recovery-delivery retries, daily Scanner artifact monitoring and scheduler/probe/delivery health. See docs/monitor-reliability.md. Reuse production Resend configuration and owner recipient; no credential, firewall, WAF enforcement or website deployment changes. New security/daily alerts do not enter AI triage.
+Owner-approved Scanner4–6 monitoring is live: aggregate per-rule SSH/web private notifications, provider-accepted recovery retry, daily Scanner artifact monitoring and scheduler/probe/delivery health. Guide docs/monitor-reliability.md. Existing production Resend recipient is preserved; no credential, firewall, WAF enforcement or application deployment changes. New security/daily alerts stay outside AI triage.
 
-47 synthetic tests passed locally and on production Python 3.10 in isolated VPS staging. Existing deployed files match the pre-change Git source after line-ending normalization. Evidence: evidence/reliability-rollout-20261128/; local test log evidence/reliability-tests-20261128.txt. Production deployment, source readback, first natural cycle and delivery verification are still pending for this revision.
+47 synthetic tests passed locally and on production Python3.10 in isolated VPS staging. Predeployment source matched previous Git after line-ending normalization; deployed raw file hashes all match6293aa7 checkout. Startup11:14:46 and natural11:19:46 ticks recorded SSH/web/Scanner observations; health JSON is ok with scheduler running and no stale/failed pipelines. Windows natural collector11:17:57 exited0. One real scan_partial email was provider-delivered to the configured owner recipient; phone receipt unverified. Receipts: evidence/reliability-rollout-20261128/{startup-receipt.json,natural-receipt.json,vps-tests.txt,deploy.txt}. Daily Scanner remained truthfullypartial.
 
-The existing Windows five-minute collector additionally exports only daily run ID/status/time/rehearsal/rule state. The VPS requires relay freshness within 15 minutes and daily completion evidence within 26 hours. Incomplete results remain partial; neither successful collection nor cleared indicators prove security. PC-off/logoff gaps and absence of an independent external VPS watchdog remain explicit.
+The collector adds only run ID/status/time/rehearsal/rule state. VPS requires relay within15minutes and daily artifact within26hours. PC-off/logoff gaps and lack of an independent external VPS watchdog remain limitations. Cleared indicators do not establish remediation.
 
-Canonical card: C:/Users/User/.codex/chat-management/work/01a21e7e-a694-7b31-b65f-e2d97442e1fb/T002.md. DEV-01 remains writer for this monitoring batch. No application remediation ownership transferred. Pre-existing relay edits were committed by their owner as 9adc11a; preserved.
+Rollback: ~/watchtower/backups/monitor-code-20261128-111430.tgz; preserve .env/database/state/evidence. No files deleted. Concurrent relay/triage changes committed by their owner as9adc11a were preserved.
 
-Next: deploy committed origin/main through deploy.ps1; assert health JSON, source hashes and actual private provider delivery, then observe a natural tick. Preserve .env/database/state/evidence and deployment backup.
+Canonical card: C:/Users/User/.codex/chat-management/work/01a21e7e-a694-7b31-b65f-e2d97442e1fb/T002.md. DEV-01 retains this batch; no writer transfer. Next: read the completed deeper Scanner run via the natural collector, retain any parser/coverage gaps, and observe future true outage/recovery without production fault injection.
