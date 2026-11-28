@@ -12,6 +12,11 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-11-28 — Exact dependency source inventory
+
+- Added `requirements.lock` with exact versions, artifact hashes and source-declaration drift binding. Scope and remaining runtime boundaries: `DEPENDENCY_INVENTORY.md`. Resolution and Scanner parsing verified; no installed-package or deployment change.
+
+
 ### 2026-11-28 — Private monitoring rollout verified
 
 - Deployed6293aa7 through the existing production script. 47 local/VPS tests passed; deployed file hashes, JSON health and startup/natural11:19HKT probes verified. Windows natural11:17 collector exited0.

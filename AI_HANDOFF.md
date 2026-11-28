@@ -11,3 +11,5 @@ The collector adds only run ID/status/time/rehearsal/rule state. VPS requires re
 Rollback: ~/watchtower/backups/monitor-code-20261128-111430.tgz; preserve .env/database/state/evidence. No files deleted. Concurrent relay/triage changes committed by their owner as 9adc11a were preserved.
 
 Canonical card: C:/Users/User/.codex/chat-management/work/01a21e7e-a694-7b31-b65f-e2d97442e1fb/T002.md. DEV-01 retains this batch; no writer transfer. Latest Scanner run afecddb44c8d44dfbb6367819553b702 reached the VPS and was correctly evaluated as scan_partial with CURRENT rules; final-scanner-receipt.json records the read-only probe evaluation. Natural Windows collector 11:37:57 exited 0; VPS natural probe 11:39:46 consumed the same run with health ok (final-natural-receipt.json). Next: retain parser/coverage gaps and observe future true outage/recovery without production fault injection; first daily 29 November 08:00 trigger remains pending in Scanner T001.
+
+28 November DEV-01: added source inventory lock; see DEPENDENCY_INVENTORY.md. Resolution/parser verified; no installation or deployment. Existing runtime gates remain.
