@@ -36,6 +36,7 @@ from probes import run_http_probe, run_github_actions_probe, run_log_parser_prob
 from probes.ssh_security import run_ssh_security_probe
 from probes.web_security import run_web_security_probe
 from probes.scanner_health import run_scanner_health_probe
+from probes.mac_health import gap_result, run_mac_health_probe
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -112,6 +113,8 @@ async def run_probe(probe: dict) -> dict:
         return await run_web_security_probe(probe)
     elif ptype == "scanner_health":
         return await run_scanner_health_probe(probe)
+    elif ptype == "mac_health":
+        return await run_mac_health_probe(probe)
     elif ptype == "log_parser":
         return await run_log_parser_probe(
             log_path=probe["log_path"],
@@ -133,6 +136,9 @@ async def check_and_alert(probe: dict):
 
 def alert_states(probe, result):
     """Return active and provably cleared types; missing telemetry clears nothing."""
+    if probe['type'] == 'mac_health':
+        states = result if 'active' in result else gap_result()
+        return states['active'], states['cleared']
     if probe['type'] in {'ssh_security', 'web_security', 'scanner_health'}:
         allowed = set(probe.get('alert_on', []))
         conclusion = result.get('conclusion')
@@ -194,7 +200,9 @@ async def _check_and_alert(probe: dict):
         unresolved = await get_unresolved_alert(name, alert_type)
         if not unresolved:
             # Mark as sent only once delivered, so a failed send retries next run.
-            if await send_alert(probe, result, alert_type):
+            detail = result.get('details', {}).get(alert_type)
+            alert_result = {**result, 'error_message': detail} if detail else result
+            if await send_alert(probe, alert_result, alert_type):
                 await upsert_alert(name, alert_type)
                 logger.warning(f"ALERT fired: {name} [{alert_type}]")
             else:

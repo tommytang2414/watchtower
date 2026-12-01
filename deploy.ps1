@@ -2,10 +2,13 @@
 # Run: pwsh C:\Users\User\monitor\deploy.ps1
 # Uses the `vps` SSH alias. Never copies .env or monitor.db.
 
+param([switch]$CodeOnly)
+
 Set-Location $PSScriptRoot
 $Vps = "vps"
 $RemoteDir = "watchtower/monitor"
 $Files = @("main.py", "config.py", "storage.py", "alerter.py", "requirements.txt", "probes", "templates")
+$Transport = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'IdentitiesOnly=yes', '-o', 'ConnectTimeout=10')
 
 function Assert-Ok([string]$Step) {
     if ($LASTEXITCODE -ne 0) { throw "$Step failed (exit $LASTEXITCODE). Stopped." }
@@ -23,17 +26,19 @@ if ($dirty) { throw "Uncommitted changes in deployed files. Nothing was deployed
 
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $list = ($Files -join " ")
-ssh $Vps "cd $RemoteDir && mkdir -p ../backups && tar czf ../backups/monitor-code-$stamp.tgz $list"
+ssh @Transport $Vps "cd $RemoteDir && mkdir -p ../backups && tar czf ../backups/monitor-code-$stamp.tgz $list"
 Assert-Ok "backup to ~/watchtower/backups/monitor-code-$stamp.tgz"
 
-scp -q -r @Files "${Vps}:${RemoteDir}/"
+scp @Transport -q -r @Files "${Vps}:${RemoteDir}/"
 Assert-Ok "upload"
 
-ssh $Vps "cd $RemoteDir && venv/bin/pip install -q -r requirements.txt"
-Assert-Ok "pip install"
+if (-not $CodeOnly) {
+    ssh @Transport $Vps "cd $RemoteDir && venv/bin/pip install -q -r requirements.txt"
+    Assert-Ok "pip install"
+}
 
 # Startup runs every probe before the app serves requests, so allow it time.
-ssh $Vps "sudo systemctl restart watchtower && sleep 25 && systemctl is-active watchtower && curl -sf localhost:8080/health"
+ssh @Transport $Vps "sudo systemctl restart watchtower && sleep 25 && systemctl is-active watchtower && curl -sf --max-time 5 localhost:8080/health"
 Assert-Ok "restart and health check"
 
 Write-Host "Deployed $head. Log it in the CLAUDE.md changelog." -ForegroundColor Cyan

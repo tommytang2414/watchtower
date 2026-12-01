@@ -72,7 +72,7 @@ async def send_alert(probe: dict, result: dict, alert_type: str) -> bool:
             logger.error(f"Email alert failed: {type(e).__name__}")
 
     # Telegram — secondary (only if email failed)
-    if not email_ok:
+    if not email_ok and not probe.get("email_only"):
         bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
         chat_id = os.getenv("TELEGRAM_CHAT_ID", "")
         if bot_token and chat_id:
@@ -138,7 +138,7 @@ async def send_recovered(probe: dict, result: dict) -> bool:
             logger.error(f"Recovery email failed: {type(e).__name__}")
 
     # Telegram — secondary fallback
-    if not email_ok:
+    if not email_ok and not probe.get("email_only"):
         bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
         chat_id = os.getenv("TELEGRAM_CHAT_ID", "")
         if bot_token and chat_id:

@@ -1,5 +1,6 @@
 """Probe definitions — add new targets here, no core code changes needed."""
 import os
+from pathlib import Path
 
 # ─── HTTP Probes ──────────────────────────────────────────────────────────────
 
@@ -98,7 +99,17 @@ SECURITY_PROBES = [{
     "name": "devops-scanner", "type": "scanner_health", "target": "Daily Scanner result heartbeat",
     "interval_minutes": 5, "notifications_enabled": True,
     "alert_on": ["collection_error", "scan_partial", "scan_failed", "rules_not_current"],
+}, {
+    "name": "mac-health", "type": "mac_health", "target": "Mac mini storage and scheduled job evidence",
+    "interval_minutes": 5, "notifications_enabled": True, "email_only": True,
 }]
+
+MAC_HEALTH_ENABLED = (Path.home() / "watchtower/heartbeats/mac-health-expected.json").is_file()
+for probe in OUTPUT_PROBES:
+    if probe["check"] == "relay_launchd":
+        probe["triage_enabled"] = False
+        if MAC_HEALTH_ENABLED:
+            probe["notifications_enabled"] = False
 
 PROBES = HTTP_PROBES + GITHUB_PROBES + OUTPUT_PROBES + SECURITY_PROBES
 for probe in SECURITY_PROBES:

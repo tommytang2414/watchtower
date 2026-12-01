@@ -5,8 +5,8 @@ a headless Claude Code session limited to Read/Grep/Glob in that job's project,
 and emails the diagnosis to the owner. The agent has no shell, no network tools,
 no MCP servers and cannot write. Log text is untrusted input.
 
-mac-asset-radar is excluded on purpose: its logs may name employer assets, and
-the report leaves the machine by email. HTTP blips and the relay's own alert are
+Mac jobs use deterministic health checks and are excluded from AI triage.
+HTTP blips and the relay's own alert are
 excluded because a code diagnosis would not help.
 """
 import json
@@ -31,9 +31,6 @@ def _vps(cmd: str) -> tuple:
     return ("vps", cmd)
 
 
-def _mac(path: str, lines: int = 120) -> tuple:
-    return ("mac", f"tail -n {lines} {path}")
-
 
 def _taker(unit: str) -> dict:
     return {"project": "TakerLongShort", "evidence": _vps(f"journalctl --no-pager -u {unit} -n 60 -o cat")}
@@ -55,10 +52,6 @@ JOBS = {
     "short-alpha-lambda": {"project": "short-alpha", "evidence": ("lambda", None)},
     "devops-scanner": {"project": "DevOps-Scanner", "evidence": None},
     "winwin-autopost-gha": {"project": "exchange-website", "evidence": ("gha", None)},
-    "mac-smartflow-research": {"project": "SmartFlow", "evidence": _mac("~/Applications/smartflow-research/exports/scheduled.log")},
-    "mac-vulnpulse": {"project": "vulnpulse", "evidence": _mac("~/Applications/vulnpulse/data/logs/scan.stdout.log")},
-    "mac-hk-civic-newsroom": {"project": "hk-civic-newsroom", "evidence": _mac("~/Applications/hk-civic-newsroom/data/scheduler/launchd.stdout.log")},
-    "mac-meme-agent": {"project": "CryptoStrategy/meme-agent", "evidence": _mac("~/Applications/meme-agent/data/research-continuation-20261105/collector.stdout.log")},
 }
 
 PROMPT = """You are diagnosing a production monitoring alert. Investigate only: you cannot and must not change anything.

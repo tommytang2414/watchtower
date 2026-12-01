@@ -12,6 +12,11 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 ## Changelog
 
+### 2026-12-02 — Deterministic Mac health monitoring
+
+- Added the native Mac collector, separate Windows relay and five-minute VPS receiver. See `docs/mac-health.md` for evidence boundaries, alert behavior, triage exclusion and rollback.
+- For this code rollout use `deploy.ps1 -CodeOnly` with the existing pinned VPS alias. Keep the private dependency candidate separate from production.
+
 ### 2026-11-28 — Dependency candidate staging verified
 
 - Prepared a separate three-package candidate; 47 Windows and 47 isolated Linux tests passed, all 40 installed versions match and pip check succeeds. Production remains unchanged pending explicit cutover approval.

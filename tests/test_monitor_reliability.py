@@ -88,8 +88,29 @@ class Reliability(unittest.TestCase):
     def test_security_and_daily_alerts_do_not_enter_ai_triage(self):
         with patch.object(main, 'get_open_alerts', AsyncMock(return_value=[
             {'probe_name': 'devops-scanner'}, {'probe_name': 'winwin-web-security'},
-            {'probe_name': 'vps-ssh-security'}, {'probe_name': 'winwin-website'}])):
+            {'probe_name': 'vps-ssh-security'}, {'probe_name': 'winwin-website'},
+            {'probe_name': 'mac-health'}, {'probe_name': 'mac-vulnpulse'},
+            {'probe_name': 'mac-asset-radar'}, {'probe_name': 'mac-hk-civic-newsroom'},
+            {'probe_name': 'mac-meme-agent'}, {'probe_name': 'mac-smartflow-research'}])):
             self.assertEqual(asyncio.run(main.api_open_alerts()), [{'probe_name': 'winwin-website'}])
+
+    def test_mac_retry_dedup_and_verified_recovery(self):
+        from probes.mac_health import gap_result
+        self.PROBE = {'name': 'mac-fixture', 'type': 'mac_health', 'target': 'synthetic'}
+        failed = {'up': False, 'active': {'job:test'}, 'cleared': {'heartbeat_gap'}}
+        recovered = {'up': True, 'active': set(), 'cleared': {'heartbeat_gap', 'job:test'}}
+        def run(result):
+            with patch.object(main, 'run_probe', AsyncMock(return_value=result)):
+                asyncio.run(main.check_and_alert(self.PROBE))
+        main.send_alert.side_effect = [False, True, True]
+        run(failed); run(failed); run(failed)
+        self.assertEqual(main.send_alert.await_count, 2)
+        run(gap_result())
+        main.send_recovered.assert_not_awaited()
+        main.send_recovered.side_effect = [True, False, True]
+        run(recovered); run(recovered); run(recovered)
+        self.assertEqual(main.send_recovered.await_count, 3)
+        self.assertIsNone(asyncio.run(storage.get_unresolved_alert('mac-fixture', 'job:test')))
 
     def test_scanner_fresh_partial_failed_and_stale(self):
         now = time.time()
