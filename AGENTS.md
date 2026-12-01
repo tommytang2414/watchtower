@@ -16,6 +16,8 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 
 - Added the native Mac collector, separate Windows relay and five-minute VPS receiver. See `docs/mac-health.md` for evidence boundaries, alert behavior, triage exclusion and rollback.
 - For this code rollout use `deploy.ps1 -CodeOnly` with the existing pinned VPS alias. Keep the private dependency candidate separate from production.
+- Production deployment `6345037a0ee249721ac8c35ea028cbc1b27bc6cf` verified on 2 December. Mac launchd and the Windows relay run separately on a five-minute cadence. Exact source, schedule and notification receipts are in ignored `evidence/mac-health-rollout-20261202/`.
+- Follow-up production deployment `d4c756d6ed85af33daabfdad7437edaf88043ecc` holds in-flight launchd counters and alerts when an active receiver loses its mapping. Targeted tests passed on Windows and VPS staging. Both releases used the existing dependency environment.
 
 ### 2026-11-28 — Dependency candidate staging verified
 

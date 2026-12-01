@@ -2,6 +2,8 @@
 
 Self-hosted performance + availability monitoring for all projects. Probes HTTP endpoints, GitHub Actions workflows, and local script logs. Sends alerts via Telegram + Resend email.
 
+Mac storage and mapped job receipts use a native five-minute LaunchAgent, the dedicated `WatchtowerMacHealth` Windows relay and a five-minute VPS probe. See `docs/mac-health.md` for evidence sources, stale-heartbeat behavior and rollback. Use `deploy.ps1 -CodeOnly` for source changes that preserve the live dependency environment.
+
 **Location**: `C:\Users\user\watchtower` (local)
 **GitHub**: https://github.com/tommytang2414/watchtower
 **Host**: AWS Lightsail VPS (`18.139.210.59`) — port 8080
