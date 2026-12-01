@@ -10,4 +10,6 @@ Mapped calendar jobs use HKT slots and per-job grace. Interval jobs use receipt 
 
 Watchtower uses the existing private email path, records provider acceptance before deduplication and retries a rejected notification. Explicit recovery evidence is required. The new probe and all former Mac output probes are excluded from the AI triage queue. The former probes retain dashboard history, with duplicate notifications suppressed while the new receiver is configured.
 
+Receiver activation and legacy notification routing are fixed together at process startup. If an activated receiver loses its expected-map marker, it opens a heartbeat gap until valid evidence returns. The auto-Wi-Fi runtime probe holds a new launchd counter as pending while the job runs and evaluates its exit only after launchd reports it idle.
+
 Use the existing `deploy.ps1 -CodeOnly` deployment to keep the installed dependency environment intact. For rollback, disable only the dedicated relay task and boot out only the new LaunchAgent. Retain installed code, its history and alert records. Park the receiver's expected-map marker under a backup name, restore the scoped code archive from the deployment receipt and restart Watchtower. Verify service health and the legacy dashboard. Restoring source for permanent rollback also requires a scoped Git revert. Keep event and alert records for review.

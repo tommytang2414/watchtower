@@ -245,13 +245,19 @@ def job_outcome(job, now, home, launch_info, prior, consecutive):
         runs = launch_info["runs"]
         if runs is None:
             return "unknown"
-        if prior.get("runs") is None or runs < prior["runs"]:
+        if launch_info["running"] is not False:
             return "waiting"
-        if runs > prior["runs"]:
-            return "healthy" if launch_info["last_exit"] == 0 else "failed"
+        completed = prior.get("runs")
+        if prior.get("pending_run") == runs or (completed is not None and runs > completed):
+            exit_code = launch_info["last_exit"]
+            return "unknown" if exit_code is None else ("healthy" if exit_code == 0 else "failed")
+        if completed is None or runs < completed:
+            return "waiting"
         if prior.get("progress_at") is None:
             return "waiting"
-        return "overdue" if now - prior["progress_at"] >= grace else "waiting"
+        if now - prior["progress_at"] >= grace:
+            return "overdue"
+        return "failed" if prior.get("state") == "failed" else "waiting"
     if job["mode"] == "resident" and launch_info["running"] is not True:
         return "unknown"
     rule = job["receipt"]
@@ -313,15 +319,28 @@ def launch_info(job, disabled):
     output = proc.stdout.decode("utf-8", "replace")[:65536]
     last_exit = re.search(r"^\s*last exit code = (-?\d{1,10})\s*$", output, re.M)
     runs = re.search(r"^\truns = (\d{1,12})\s*$", output, re.M)
+    phase = re.search(r"^\tstate = ([a-z ]+)\s*$", output, re.M)
+    running = {"running": True, "not running": False}.get(phase[1]) if phase else None
     loaded = True if proc.returncode == 0 else (False if b"Could not find service" in proc.stderr else None)
     return {"loaded": loaded, "configured": configured, "disabled": is_disabled,
-            "running": bool(re.search(r"^\tstate = running\s*$", output, re.M)) if proc.returncode == 0 else None,
+            "running": running if loaded is True else None,
             "last_exit": int(last_exit[1]) if last_exit else None, "runs": int(runs[1]) if runs else None}
 
 
 def valid_ids(ids):
     return (isinstance(ids, list) and 0 < len(ids) <= MAX_JOBS
             and all(isinstance(x, str) and ID.fullmatch(x) for x in ids) and len(set(ids)) == len(ids))
+
+
+def job_progress(job, prior, info, state, now):
+    runs = info["runs"]
+    if job.get("counter") and (info["running"] is not False or info["last_exit"] is None):
+        pending = prior.get("pending_run")
+        if runs is not None and (prior.get("runs") is None or runs != prior["runs"]):
+            pending = runs
+        return {**prior, "pending_run": pending, "state": state}
+    progress_at = prior.get("progress_at") if runs is not None and runs == prior.get("runs") else now if runs is not None else None
+    return {"runs": runs, "progress_at": progress_at, "state": state}
 
 
 def collect(root, now, home=Path.home(), volume=Path("/System/Volumes/Data")):
@@ -353,10 +372,8 @@ def collect(root, now, home=Path.home(), volume=Path("/System/Volumes/Data")):
             state = job_outcome(job, now, home, info, prior, consecutive)
         except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError, subprocess.TimeoutExpired):
             state = "unknown"
-        runs = info.pop("runs")
-        previous_runs = prior.get("runs")
-        progress_at = prior.get("progress_at") if runs is not None and runs == previous_runs else now if runs is not None else None
-        progress[job["id"]] = {"runs": runs, "progress_at": progress_at, "state": state}
+        progress[job["id"]] = job_progress(job, prior, info, state, now)
+        info.pop("runs")
         outcomes[job["id"]] = {**info, "state": state}
     snapshot = {"schema": 1, "sampled_at": now, "mapping_sha256": hashlib.sha256(raw).hexdigest(),
                 "disk": disk, "jobs": outcomes}
@@ -432,10 +449,12 @@ def evaluate(snapshot, now, expected):
                              f"{unknown} unknown / {waiting} waiting job receipts."}
 
 
-def receive(path=HEARTBEATS, now=None):
+def receive(path=HEARTBEATS, now=None, *, required=False):
     try:
         expected = decode(bounded_bytes(path / "mac-health-expected.json", SNAPSHOT_LIMIT))
     except FileNotFoundError:
+        if required:
+            return gap_result()
         return {"skip": True, "error_message": "Mac health receiver awaits mapped activation"}
     except (OSError, ValueError, RecursionError):
         expected = None
@@ -453,7 +472,9 @@ def gap_result():
 
 
 async def run_mac_health_probe(probe):
-    return await asyncio.to_thread(receive)
+    if not probe["expected_map_required"]:
+        return {"skip": True, "error_message": "Mac health receiver awaits mapped activation"}
+    return await asyncio.to_thread(receive, required=True)
 
 
 if __name__ == "__main__":

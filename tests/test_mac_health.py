@@ -1,7 +1,9 @@
 from datetime import datetime
+import asyncio
 import json
 from pathlib import Path
 import importlib.util
+import runpy
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -117,3 +119,51 @@ class MacHealthTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mac.atomic_json(target, {"big": "x" * 4096}, 1024)
             self.assertEqual(mac.decode(target.read_bytes()), {"previous": True})
+
+    def test_running_counter_cannot_recover_before_new_exit_is_observed(self):
+        job = {"mode": "runtime", "label": "job.test", "counter": True, "grace_seconds": 600}
+        prior = {"runs": 1, "progress_at": NOW - 300, "state": "failed"}
+        running = {**LAUNCH, "runs": 2, "running": True, "last_exit": 0}
+        state = mac.job_outcome(job, NOW, Path("."), running, prior, True)
+        self.assertEqual(state, "waiting")
+        pending = mac.job_progress(job, prior, running, state, NOW)
+        self.assertEqual((pending["runs"], pending["pending_run"]), (1, 2))
+        finished = {**running, "running": False, "last_exit": 3}
+        state = mac.job_outcome(job, NOW + 300, Path("."), finished, pending, True)
+        self.assertEqual(state, "failed")
+        self.assertEqual(mac.job_progress(job, pending, finished, state, NOW + 300)["runs"], 2)
+
+    def test_activated_marker_removal_and_recovery(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            marker = root / "mac-health-expected.json"
+            self.assertTrue(mac.receive(root, NOW)["skip"])
+            mac.atomic_json(marker, EXPECTED, 4096)
+            mac.atomic_json(root / "mac-health.json", snapshot(), 4096)
+            self.assertIn("heartbeat_gap", mac.receive(root, NOW, required=True)["cleared"])
+            marker.rename(root / "parked.json")
+            result = mac.receive(root, NOW, required=True)
+            self.assertEqual((result["active"], result["cleared"]), ({"heartbeat_gap"}, set()))
+            (root / "parked.json").rename(marker)
+            self.assertIn("heartbeat_gap", mac.receive(root, NOW, required=True)["cleared"])
+
+    def test_receiver_and_legacy_alerts_share_startup_activation(self):
+        config_path = Path(__file__).resolve().parents[1] / "config.py"
+        with TemporaryDirectory() as d, patch.object(Path, "home", return_value=Path(d)):
+            root = Path(d) / "watchtower/heartbeats"
+            root.mkdir(parents=True)
+            for active in (False, True):
+                if active:
+                    mac.atomic_json(root / "mac-health-expected.json", EXPECTED, 4096)
+                probes = runpy.run_path(str(config_path))["PROBES"]
+                receiver = next(p for p in probes if p["type"] == "mac_health")
+                self.assertIs(receiver["expected_map_required"], active)
+                self.assertFalse(receiver["triage_enabled"])
+                for probe in (p for p in probes if p.get("check") == "relay_launchd"):
+                    self.assertIs(probe.get("notifications_enabled", True), not active)
+                    self.assertFalse(probe["triage_enabled"])
+            with patch.object(mac, "receive", return_value=mac.gap_result()) as receive:
+                self.assertTrue(asyncio.run(mac.run_mac_health_probe({"expected_map_required": False}))["skip"])
+                receive.assert_not_called()
+                self.assertEqual(asyncio.run(mac.run_mac_health_probe(receiver))["active"], {"heartbeat_gap"})
+                receive.assert_called_once_with(required=True)

@@ -86,6 +86,7 @@ OUTPUT_PROBES = [
 
 # ─── All probes ────────────────────────────────────────────────────────────────
 
+MAC_HEALTH_ENABLED = (Path.home() / "watchtower/heartbeats/mac-health-expected.json").is_file()
 SECURITY_PROBES = [{
     "name": "vps-ssh-security", "type": "ssh_security", "target": "VPS SSH authentication journal",
     "interval_minutes": 5, "notifications_enabled": True,
@@ -102,9 +103,9 @@ SECURITY_PROBES = [{
 }, {
     "name": "mac-health", "type": "mac_health", "target": "Mac mini storage and scheduled job evidence",
     "interval_minutes": 5, "notifications_enabled": True, "email_only": True,
+    "expected_map_required": MAC_HEALTH_ENABLED,
 }]
 
-MAC_HEALTH_ENABLED = (Path.home() / "watchtower/heartbeats/mac-health-expected.json").is_file()
 for probe in OUTPUT_PROBES:
     if probe["check"] == "relay_launchd":
         probe["triage_enabled"] = False
