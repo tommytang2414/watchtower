@@ -9,3 +9,5 @@ Initial verification passed six Windows checks, 54 VPS staging checks and a full
 OPS-10 owns operational acceptance and ongoing Mac inventory via SEC-03. DEV-01 retains Watchtower source and release ownership. Canonical work card is DEV-01-T003 in the local chat-management repository. Windows shutdown or logoff interrupts remote visibility. Mac GUI logout stops the user LaunchAgent. The VPS cannot independently report its own outage. Root and other-user cron remain unknown. SmartFlow bridge tasks were inventoried separately.
 
 Separate pending decisions remain for the three-package Watchtower dependency candidate and Scanner/AVM admission. Private dependency plan and 47 Windows/47 isolated Linux checks are retained in the Scanner inventory closure evidence. Use code-only deployment for this monitor so it does not install dependencies.
+
+The 12 December reliability follow-up is recorded in local DEV-01-T008 with current sample, capacity and isolated code/config recovery evidence. SEC-03 routes it to OPS-10 for acceptance. Runtime, schedules and deployed source were kept in place.
