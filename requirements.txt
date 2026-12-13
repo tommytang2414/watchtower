@@ -7,3 +7,11 @@ python-dotenv>=1.0.0
 aiosqlite>=0.20.0
 jinja2>=3.0.0
 holidays>=0.50
+
+# Security floors for transitive dependencies retained by the exact lock.
+anyio>=4.14.2
+certifi>=2026.10.18
+cryptography>=50.0.0
+pyjwt>=2.15.0
+starlette>=1.3.1
+urllib3>=2.8.0

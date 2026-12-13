@@ -1,13 +1,9 @@
-# Dependency inventory — 28 November 2026
+# Watchtower dependency inventory
 
-`requirements.lock` records 40 packages; Linux x86_64 CPython3.10, including uvicorn[standard]. Every version matches the captured service interpreter.
+`requirements.lock` pins 40 packages for Linux x86_64 CPython 3.10, including Uvicorn standard extras. Its `scanner-source-sha256` header binds the raw LF bytes of `requirements.txt`. Regenerate and verify both when changing declared requirements. The six named transitive security floors in the declaration also apply to an unlocked install. Keep the exact lock for a controlled rollout.
 
-This lock inventories current versions, including known advisory matches. It is not a security upgrade. deploy.ps1 still installs requirements.txt; service restart, dependency update and lock enforcement were not performed.
+On 13 December 2026, the source lock adopted six releases for the 18 Watchtower cases (4 Critical, 14 High) in the accepted Scanner/AVM cohort. All 34 other version and artifact blocks stayed byte-identical to the prior lock. Linux 3.10 resolution and download verified all 40 wheel hashes. Windows 3.10 installed 41 packages under the Windows platform lock and passed the dependency check and 60 isolated tests. The static Scanner lock parser returned 40 exact entries with no gaps.
 
-The lock includes exact versions and distribution hashes. It was generated with uv pip compile, public PyPI metadata, --no-build and no target-code execution. Source requirements were snapshotted before resolution. The scanner-source-sha256 header binds the raw bytes of the sibling .txt declaration; after any declaration edit or line-ending conversion, regenerate and reverify the binding. Scanner preserves package findings but reports partial coverage on binding drift. Retain platform and source-versus-runtime distinctions when updating.
+The source candidate and isolated Windows test environment are verified. The current live dependency inventory, Linux application execution and VPS cutover still need separate evidence. `deploy.ps1` installs unlocked requirements during a normal deploy. Use the established controlled dependency cutover process if later approved, preserving the old live environment for rollback. The earlier three-package candidate is historical evidence. Restore the pre-change declaration and lock together for source rollback.
 
-Verification: resolution succeeded; Scanner parsed every locked package with zero unsupported/unpinned entries. No package was installed into an application environment. Private resolution logs, source snapshots and receipts are retained by DEV-01 under DevOps-Scanner/evidence/inventory-closure-20261128. uv acquired its managed Python3.11 resolver runtime while resolving the separate WinWin profile; no application interpreter was replaced.
-
-These are source inventory closure results, not proof of safe dependencies, complete dynamic/system dependencies, current deployment parity or remediation. Application execution and production acceptance remain separate.
-
-The two declared requirements files use scoped LF attributes so Git and working-tree source hashes remain identical across supported checkouts.
+The prior source lock recorded the Linux service inventory captured on 28 November. That historical binding cannot be used as current runtime evidence.
