@@ -1,18 +1,20 @@
 """What the dashboard says for a given check history. Synthetic rows only; nothing is probed or sent."""
 import asyncio
-from datetime import datetime, timedelta
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from html import unescape
 from importlib.util import find_spec
 import json
 from pathlib import Path
 import re
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-# Same arguments as main.py; the last test goes through main.dashboard() itself.
+# Same arguments as main.py; the last two tests go through main.dashboard() itself.
 TEMPLATES = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / 'templates')),
                         autoescape=select_autoescape(['html', 'xml']))
 NOW = datetime.fromisoformat('2026-12-24T03:42:10+08:00')
@@ -151,6 +153,20 @@ class Dashboard(unittest.TestCase):
             html = asyncio.run(main.dashboard())
         self.assertIn('1</span> 項要睇</h1>', html)
         self.assertIn('&lt;b&gt;Timeout&lt;/b&gt; after 10s', html)
+
+    @unittest.skipUnless(find_spec('aiosqlite'), 'needs requirements.txt')
+    def test_real_route_reaches_back_a_whole_day(self):
+        import main
+        import storage
+        now = datetime.now(timezone(timedelta(hours=8)))
+        rows = [('shop', 'http', int(n >= 280), (now - timedelta(minutes=3 + 5 * n)).isoformat()) for n in range(287)]
+        with tempfile.TemporaryDirectory() as folder, patch.object(storage, 'DATABASE_PATH', str(Path(folder) / 'test.db')):
+            asyncio.run(storage.init_db())
+            with closing(sqlite3.connect(storage.DATABASE_PATH)) as db:
+                db.executemany('INSERT INTO checks (probe_name, probe_type, up, created_at) VALUES (?, ?, ?, ?)', rows)
+                db.commit()
+            said = text(asyncio.run(main.dashboard()))
+        self.assertIn('已經 23 小時', said)
 
 
 if __name__ == '__main__':

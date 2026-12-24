@@ -272,7 +272,8 @@ app = FastAPI(title="Watchtower", lifespan=lifespan)
 async def dashboard():
     """Serve the HTML dashboard."""
     now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S HKT")
-    checks = await get_recent_checks_all(hours=24, limit_per_probe=20)
+    # A five-minute probe stores 288 rows a day. With fewer, the page cannot say when an older fault began.
+    checks = await get_recent_checks_all(hours=24, limit_per_probe=300)
     tmpl = _jinja_env.get_template("dashboard.html")
     return tmpl.render(checks=checks, now=now)
 
