@@ -55,7 +55,8 @@ Dashboard                        ──► All registered targets status
 | `probes/http_probe.py` | HTTP/HTTPS GET with response time, content check, stale flag |
 | `probes/github_actions.py` | GitHub Actions workflow poller (PyGithub) |
 | `probes/log_parser.py` | Local log file scanner for failure keywords |
-| `templates/dashboard.html` | Dark-themed HTML dashboard (green/red dots + history) |
+| `templates/dashboard.html` | The whole UI in one file: answer first, then a 24-hour strip per probe. State rules and wording are at the top |
+| `tests/test_dashboard.py` | What the page says for a given check history, synthetic rows only |
 | `requirements.txt` | Python dependencies |
 | `deploy.ps1` | One-command deploy to Lightsail VPS |
 | `.env.example` | Required env vars template |
@@ -64,7 +65,7 @@ Dashboard                        ──► All registered targets status
 
 ## Adding New Probes
 
-Edit `config.py` only. No core code changes needed.
+Edit `config.py` only. No core code changes needed. A new probe *type* also needs a line in `types` at the top of `templates/dashboard.html`; without it the probe still shows, under 其他 with general wording.
 
 ```python
 # HTTP probe example
@@ -221,6 +222,11 @@ sudo journalctl -u watchtower -f
 ---
 
 ## Changelog
+
+### 2026-12-24 — Dashboard rewritten (branch `feat/ui-uplift`, not deployed)
+- The page now opens with one answer, lists problems first with their start time and last normal result, and replaces the check table with one 24-hour strip per probe.
+- It separates five states: normal, fault, stale, no data and unknown. Wrong content, a response over 5 s and a probe that stopped reporting no longer look normal.
+- Template, its test and these documents only. Probes, notifications, database and API are unchanged.
 
 ### 2026-11-28 — SSH authentication signal probe
 

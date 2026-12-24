@@ -1,88 +1,537 @@
+{#- Watchtower dashboard: the answer first, then one 24-hour ruler shared by every probe.
+
+    Reads only `checks` (last 24 h, newest first, grouped by probe name) and `now`, as passed by main.dashboard().
+    Autoescape is on; never add |safe. The page is complete without JavaScript, which only adds the ruler and "more".
+    SSH and web security probes show counters and signal names from the lists below. Their own message appears only
+    when collection failed.
+
+    ok       the latest result is good and on time
+    down     evidence of a fault: up is 0, wrong content, or a response over 5 s
+    stale    the source reports old data, or a normal probe sent nothing for two intervals plus a minute (as in /health)
+    unknown  the check ran but could not collect evidence
+    none     no row in 24 hours
+
+    A new probe type needs a line in `types`; a new signal name needs a line in `signals`. -#}
+
+{%- set types = {
+  'http':           {'group': 'web',  'ok': '有正常回應',     'down': '冇正常回應',     'last': '最近一次正常回應'},
+  'github_actions': {'group': 'gha',  'ok': '執行成功',       'down': '執行失敗',       'last': '最近一次成功'},
+  'output':         {'group': 'jobs', 'ok': '輸出正常',       'down': '輸出有問題',     'last': '最近一次確認成功'},
+  'log_parser':     {'group': 'jobs', 'ok': 'log 冇錯誤',     'down': 'log 有錯誤',     'last': '最近一次冇錯誤'},
+  'ssh_security':   {'group': 'sec',  'ok': '冇可疑登入',     'down': '有可疑登入訊號', 'last': '最近一次冇訊號'},
+  'web_security':   {'group': 'sec',  'ok': '流量正常',       'down': '流量過咗警戒線', 'last': '最近一次喺警戒線以下'},
+  'scanner_health': {'group': 'sec',  'ok': '掃描完整',       'down': '掃描有問題',     'last': '最近一次完整掃描'},
+  'mac_health':     {'group': 'mac',  'ok': '空間同工作正常', 'down': '有項目要處理',   'last': '最近一次正常'}} -%}
+{%- set other = {'group': 'other', 'ok': '正常', 'down': '有問題', 'last': '最近一次正常'} -%}
+{%- set groups = [('web', '網站同 API'), ('gha', 'GitHub Actions'), ('jobs', '工作輸出'), ('sec', '安全'), ('mac', 'Mac'), ('other', '其他'), ('none', '冇資料')] -%}
+{%- set names = {'ok': '正常', 'down': '故障', 'stale': '過期', 'unknown': '判斷唔到', 'none': '冇資料'} -%}
+{%- set signals = {
+  'failure_burst_sources': '同一來源大量失敗登入', 'invalid_user_burst_sources': '同一來源撞唔存在嘅帳戶',
+  'distributed_failure_burst': '多個來源一齊撞登入', 'failure_then_success': '多次失敗之後成功登入',
+  'mitigation_burst': '攔截量突然升高', 'request_volume': '請求量突然升高', 'waf_mitigation': '有攔截',
+  'waf_rule_match': '中咗防火牆規則', 'sensitive_path_probe': '有人試敏感路徑',
+  'scan_partial': '掃描未完整', 'scan_failed': '掃描失敗', 'rules_not_current': '規則未更新',
+  'disk_warning': '磁碟空間偏低', 'disk_critical': '磁碟空間嚴重不足', 'disk_trend': '磁碟 24 小時內可能用盡',
+  'heartbeat_gap': '收唔到 Mac 資料'} -%}
+{%- set counters = {'failed': '失敗登入', 'successful': '成功登入', 'invalid_users': '唔存在嘅帳戶', 'requests': '請求', 'mitigated': '攔截', 'probe_paths': '敏感路徑'} -%}
+{%- set now_min = now[11:13]|int * 60 + now[14:16]|int -%}
+
+{%- macro at(iso) -%}{% if iso[:10] != now[:10] %}尋日 {% endif %}{{ iso[11:16] }}{%- endmacro -%}
+
+{#- `open` means it had already started before the first row we have, so the time is only a lower limit. -#}
+{%- macro lasted(m, open=false) -%}
+<span class="nb">{{ '超過 ' if open and m else ' ' if m }}{% if m < 1 %}唔夠 1 分鐘{% elif m < 60 %}{{ m }} 分鐘{% else %}{{ m // 60 }} 小時{% if m % 60 and not open %} {{ m % 60 }} 分{% endif %}{% endif %}</span>
+{%- endmacro -%}
+
+{%- set rows = [] -%}
+{%- for name, items in checks.items() -%}
+  {%- set last = items[0] if items else none -%}
+  {%- set word = types.get(last.probe_type, other) if last else other -%}
+
+  {#- Minutes before now for each check, newest first, and the usual spacing between them. -#}
+  {%- set ages = [] -%}
+  {%- for c in items -%}
+    {%- set age = now_min - c.created_at[11:13]|int * 60 - c.created_at[14:16]|int + (0 if c.created_at[:10] == now[:10] else 1440) -%}
+    {%- set _ = ages.append([age, 0]|max) -%}
+  {%- endfor -%}
+  {%- set gaps = [] -%}
+  {%- for n in range([ages|length - 1, 24]|min) -%}{%- set _ = gaps.append(ages[n + 1] - ages[n]) -%}{%- endfor -%}
+  {%- set step = [(gaps|sort)[gaps|length // 2] if gaps else 15, 1]|max -%}
+  {%- set hold = step * 2 + 1 -%}
+
+  {#- Oldest to newest, equal neighbours merge into one run: `age` is its first check, `seen` its last. -#}
+  {%- set runs = [] -%}
+  {%- for c in items|reverse -%}
+    {%- set age = ages[-loop.index] -%}
+    {%- set hits = c.matched_keywords or '' -%}
+    {%- set s = 'unknown' if c.conclusion in ('collection_error', 'mac_partial') or (c.error_message or '').startswith('check error:') or (c.probe_type == 'github_actions' and not c.conclusion)
+           else 'ok' if c.probe_type == 'web_security' and c.conclusion == 'security_signal' and 'mitigation_burst' not in hits and 'request_volume' not in hits
+           else 'down' if not c.up or c.content_ok == 0 or (c.response_time_ms or 0) > 5000
+           else 'stale' if c.stale else 'ok' -%}
+    {%- if runs and runs[-1].s == s and runs[-1].seen - age <= hold -%}
+      {%- set _ = runs[-1].update({'seen': age, 'seen_at': c.created_at, 'n': runs[-1].n + 1}) -%}
+    {%- else -%}
+      {%- set _ = runs.append({'s': s, 'age': age, 'at': c.created_at, 'seen': age, 'seen_at': c.created_at, 'n': 1}) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- set late = ages[0] > hold if ages else false -%}
+  {%- set mute = late and runs[-1].s == 'ok' -%}
+  {%- if mute -%}{%- set _ = runs.append({'s': 'stale', 'age': ages[0], 'at': last.created_at, 'seen': 0, 'seen_at': last.created_at, 'n': 0}) -%}{%- endif -%}
+
+  {#- A run is drawn up to the next one, or one step past its last check when results stopped coming. -#}
+  {%- for r in runs -%}
+    {%- set next = runs[loop.index].age if not loop.last else 0 -%}
+    {%- set _ = r.update({'to': next if r.seen - next <= hold else [r.seen - step, 0]|max}) -%}
+  {%- endfor -%}
+
+  {#- Neighbouring bad runs form one spell. Only a normal result ends it: like the alerts, a gap or an unknown proves nothing. -#}
+  {%- set spell = namespace(now=[], past=none, count=0) -%}
+  {%- for r in runs -%}
+    {%- if r.s != 'ok' -%}{%- set spell.now = spell.now + [r] -%}
+    {%- elif spell.now -%}{%- set spell.count = spell.count + 1 -%}{%- set spell.past = {'runs': spell.now, 'end': r, 'count': spell.count} -%}{%- set spell.now = [] -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- set state = runs[-1].s if runs else 'none' -%}
+  {%- set began = spell.now|selectattr('s', 'equalto', state)|list|first -%}
+  {%- set edge = began is defined and began is sameas runs[0] -%}
+  {%- set good = runs|selectattr('s', 'equalto', 'ok')|list|last -%}
+
+  {%- set private = last and last.probe_type in ('ssh_security', 'web_security') -%}
+  {%- set text = (last.error_message or '') if last else '' -%}
+  {%- set facts = [] -%}
+  {%- if private -%}
+    {%- for part in text.split('; ') if '=' in part -%}
+      {%- set key, value = part.split('=', 1) -%}
+      {%- if key in counters and value.isdigit() -%}{%- set _ = facts.append(counters[key] ~ ' ' ~ value) -%}{%- endif -%}
+    {%- endfor -%}
+  {%- elif last and last.probe_type == 'http' -%}
+    {%- if last.response_time_ms -%}{%- set _ = facts.append('%.0f ms'|format(last.response_time_ms) if last.response_time_ms < 1000 else '%.1f 秒'|format(last.response_time_ms / 1000)) -%}{%- endif -%}
+    {%- if last.rates_count -%}{%- set _ = facts.append(last.rates_count ~ ' 個匯率') -%}{%- endif -%}
+  {%- endif -%}
+  {%- set hits = [] -%}
+  {%- for hit in ((last.matched_keywords or '') if last else '').strip('[]').replace('"', '').split(', ') if hit -%}
+    {%- set label = signals.get(hit, '其他訊號' if private else hit) -%}
+    {%- if label not in hits -%}{%- set _ = hits.append(label) -%}{%- endif -%}
+  {%- endfor -%}
+
+  {%- set say = '24 小時內冇任何結果' if state == 'none'
+      else '冇新結果' if mute
+      else '有回應，但資料過期' if state == 'stale'
+      else '攞唔到證據，未知好定壞' if state == 'unknown'
+      else word.ok if state == 'ok' and not hits
+      else '有零星試探，未到警戒線' if state == 'ok'
+      else '有回應，但內容唔啱' if last.up and last.content_ok == 0
+      else '回應太慢' if last.up
+      else word.down -%}
+  {%- set since = began.age if began else 0 -%}
+  {%- set _ = rows.append({
+    'name': name, 'group': word.group if last else 'none', 'word': word, 'state': state, 'say': say, 'runs': runs,
+    'checked': last.created_at if last else none, 'late': late, 'mute': mute, 'edge': edge,
+    'since': since, 'since_at': began.at if began else none, 'good_at': good.seen_at if good else none,
+    'back': spell.past if state == 'ok' else none, 'text': '' if private and state != 'unknown' else text, 'facts': facts, 'hits': hits,
+    'key': (10000 if edge else 0) + {'down': 0, 'stale': 2000, 'unknown': 4000}.get(state, 0) + since}) -%}
+{%- endfor -%}
+
+{#- Problems: new ones first, by kind and then most recent; what was already wrong before our first row comes last. -#}
+{%- set seen = rows|selectattr('checked')|list -%}
+{%- set newest = seen|map(attribute='checked')|sort|last -%}
+{%- set halted = seen|length > 1 and seen|rejectattr('late')|list|length == 0 -%}
+{%- set trouble = rows|rejectattr('state', 'in', ['ok', 'none'])|sort(attribute='key')|list -%}
+{%- if halted -%}{%- set trouble = trouble|rejectattr('mute')|list -%}{%- endif -%}
+{%- set old = trouble|selectattr('edge')|map(attribute='since')|list -%}
+{%- set back = rows|selectattr('back')|sort(attribute='back.end.age')|list -%}
+{%- set fine = rows|selectattr('state', 'equalto', 'ok')|list|length -%}
+{%- set placed = (trouble + back)|map(attribute='name')|list -%}
+
+{#- One answer. 全部正常 is only said when every probe has a current, normal result. -#}
+{%- set head = namespace(tone='ok', count=0, big='全部正常', note=fine ~ ' 項正常，最近一次檢查 ' ~ at(newest or '') ~ '。' ~ (back|length ~ ' 項出過問題，已經好返。' if back else '')) -%}
+{%- if not rows -%}
+  {%- set head.tone = 'none' -%}{%- set head.big = '未有檢查紀錄' -%}{%- set head.note = '資料庫入面一個 probe 都冇，可能係啱啱裝好，或者未行過第一輪。' -%}
+{%- elif not seen -%}
+  {%- set head.tone = 'unknown' -%}{%- set head.big = '全部冇結果' -%}{%- set head.note = rows|length ~ ' 項喺 24 小時內都冇新紀錄，Watchtower 可能停咗。' -%}
+{%- elif halted -%}
+  {%- set head.tone = 'unknown' -%}{%- set head.big = '檢查停咗' -%}{%- set head.note = '最後一次結果係 ' ~ at(newest) ~ '，之後全部冇更新。' -%}
+{%- elif trouble -%}
+  {%- set head.tone = 'down' if trouble|selectattr('state', 'equalto', 'down')|list else trouble[0].state -%}
+  {%- set head.count = trouble|length -%}{%- set head.big = head.count ~ ' 項要睇' -%}
+  {%- set head.note = old|length ~ ' 項' ~ lasted(old|min, true) ~ '未正常過。' if old and old|min >= 60 else '' -%}
+{%- elif fine < rows|length -%}
+  {%- set head.tone = 'none' -%}{%- set head.big = '冇嘢要睇' -%}
+{%- endif -%}
+
+{#- Tab icon in the shape and colour of the answer, inline so that nothing is requested. -#}
+{%- set badge = {'ok': ('d9a520', '<circle cx="10" cy="10" r="6"/>'), 'down': ('e0452c', '<path d="M10 1 19.5 18H.5z"/>'),
+                 'stale': ('d98a00', '<path d="M3 1h14v3l-5.5 6 5.5 6v3H3v-3l5.5-6L3 4z"/>'), 'unknown': ('4d7fe0', '<path d="M10 0 20 10 10 20 0 10z"/>'),
+                 'none': ('7b8b92', '<circle cx="10" cy="10" r="7" fill="none" stroke="#7b8b92" stroke-width="3" stroke-dasharray="3 3"/>')}[head.tone] -%}
+
+{%- macro icon(s) -%}<svg class="ic {{ s }}" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-{{ s }}"/></svg>{%- endmacro -%}
+
+{%- macro strip(r) -%}
+<div class="strip" aria-hidden="true">
+{%- for run in r.runs %}<i class="{{ run.s }}" data-a="{{ run.age }}" data-b="{{ run.to }}" style="left:{{ '%.2f'|format((1440 - run.age) / 14.4) }}%;right:{{ '%.2f'|format(run.to / 14.4) }}%"></i>{% endfor -%}
+</div>
+{%- endmacro -%}
+
+{%- macro line(r, words) -%}
+<details class="line{{ ' own' if r.back }}" data-name="{{ r.name }}">
+      <summary><span class="name">{{ r.name }}</span>{{ strip(r) }}<span class="read read-now">{{ icon(r.state) }}<span>{{ words }}</span></span></summary>
+      <div class="inside">
+        {%- if r.facts %}<p class="facts">{{ r.facts|join('　') }}</p>{% endif %}
+        <p>{{ r.word.last }} {{ at(r.good_at) }}</p>
+        {%- if r.text %}<p class="raw">{{ r.text }}</p>{% endif %}
+        <ol class="runs">
+          {%- for run in r.runs|reverse if run.n %}
+          <li>{{ icon(run.s) }}<b>{{ names[run.s] }}</b><span>{{ at(run.at) }} 至 {{ '而家' if loop.first and not r.late else at(run.seen_at) }}</span><em>{{ run.n }} 次檢查</em></li>
+          {%- endfor %}
+        </ol>
+      </div>
+    </details>
+{%- endmacro -%}
+
+{%- macro recovered(r) -%}
+{%- set bad = r.back.runs -%}{%- set kinds = bad|map(attribute='s')|list -%}
+{%- set time = lasted(bad[0].age - r.back.end.age, bad[0] is sameas r.runs[0]) -%}
+{{ at(r.back.end.at) }} {% if 'down' in kinds %}好返，之前壞咗{{ time }}{% elif 'stale' in kinds %}有返新資料，之前過期{{ time }}{% else %}有返證據，之前{{ time }}判斷唔到{% endif %}{% if r.back.count > 1 %}，<span class="nb">前後 {{ r.back.count }} 次</span>{% endif %}
+{%- endmacro -%}
+
+{#- Position on the ruler, in percent, of a minute of the day. -#}
+{%- macro x(minute) -%}{{ '%.2f'|format((1440 - (now_min - minute) % 1440) / 14.4) }}{%- endmacro -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Watchtower</title>
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#13232c">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eaf2f4">
+<title>{{ head.big }} · Watchtower</title>
+<link rel="icon" href="data:image/svg+xml,{{ ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="#' ~ badge[0] ~ '">' ~ badge[1] ~ '</svg>')|urlencode }}">
 <style>
-  body { font-family: sans-serif; background: #111; color: #eee; margin: 0; padding: 20px; }
-  h1 { color: #ccc; font-size: 1.2rem; margin-bottom: 20px; }
-  .probes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-  .probe-card { background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 16px; }
-  .probe-card.up { border-color: #22c55e; }
-  .probe-card.down { border-color: #ef4444; }
-  .probe-name { font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
-  .probe-type { font-size: 0.75rem; color: #888; text-transform: uppercase; letter-spacing: 0.05em; }
-  .status { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; }
-  .dot.green { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
-  .dot.red { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
-  .meta { font-size: 0.8rem; color: #888; margin-top: 4px; }
-  .meta.error { color: #fca5a5; }
-  table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 0.85rem; }
-  th { text-align: left; color: #888; border-bottom: 1px solid #333; padding: 6px 8px; }
-  td { padding: 6px 8px; border-bottom: 1px solid #222; }
-  tr.up td { color: #86efac; }
-  tr.down td { color: #fca5a5; }
-  .refresh { font-size: 0.8rem; color: #666; margin-bottom: 12px; }
-  .footer { margin-top: 32px; font-size: 0.75rem; color: #555; text-align: center; }
+:root {
+  --ground:#13232c; --raise:#1a2f3a; --rule:#34505e; --ink:#f7f1df; --dim:#a9bcc1;
+  --lamp:#f3d98f; --night:#0d1a22; --day:#1d333c; --cursor:#ff86c8;
+  --down:#ff7257; --stale:#f7b23b; --unknown:#9cc0ff; --none:#8ba0a8; --on-stale:#241400;
+  --face:Bahnschrift,"Noto Sans HK","PingFang HK","Microsoft JhengHei UI",system-ui,sans-serif;
+  --left:15rem; --right:15.5rem; --gap:1.5rem; --x:100;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground:#eaf2f4; --raise:#f8fbfb; --rule:#b9cdd3; --ink:#10242e; --dim:#486069;
+    --lamp:#1f5a70; --night:#d5e4ea; --day:#f6ebc6; --cursor:#b3126f;
+    --down:#c42a17; --stale:#8a5200; --unknown:#2f52b8; --none:#5d7079; --on-stale:#fff;
+  }
+}
+* { box-sizing:border-box; margin:0; }
+[hidden] { display:none !important; }
+body { background:var(--ground); color:var(--ink); font:400 1rem/1.5 var(--face); font-variant-numeric:tabular-nums; -webkit-text-size-adjust:100%; }
+.page { max-width:94rem; margin:0 auto; padding:0 2.25rem 4rem; }
+h1, h2 { font-weight:600; line-height:1.15; }
+ol, ul, dl { padding:0; list-style:none; }
+:focus-visible { outline:3px solid var(--cursor); outline-offset:3px; }
+.ok { --c:var(--lamp); }
+.down { --c:var(--down); }
+.stale { --c:var(--stale); }
+.unknown { --c:var(--unknown); }
+.none { --c:var(--none); }
+.ic { width:1.25rem; height:1.25rem; flex:none; fill:currentColor; color:var(--c); }
+/* Chinese sentences break after punctuation, not inside a word or a duration. */
+.tally p, .state span, .sub, .read span, .then p, .key p { word-break:keep-all; overflow-wrap:anywhere; }
+.nb { white-space:nowrap; }
+.raw { color:var(--dim); font:400 .875rem/1.5 "Cascadia Mono",Consolas,"Roboto Mono",monospace; overflow-wrap:anywhere; }
+
+.control { display:inline-flex; align-items:center; min-height:2.75rem; padding:0 1.1rem; border:1.5px solid var(--rule); border-radius:.25rem; background:transparent; color:inherit; font:inherit; text-decoration:none; cursor:pointer; transition:background .16s,border-color .16s,color .16s,transform .1s; }
+.control:active { transform:translateY(2px); }
+@media (hover:hover) {
+  .control:hover { background:var(--ink); border-color:var(--ink); color:var(--ground); }
+  summary:hover { background:var(--raise); }
+}
+
+.top { display:flex; align-items:center; gap:1rem; min-height:4.5rem; }
+.top strong { margin-right:auto; font-weight:600; letter-spacing:.01em; }
+.top time { color:var(--dim); font-size:.9375rem; }
+.aged { padding:.6rem 1rem; background:var(--stale); color:var(--on-stale); font-weight:600; }
+
+.verdict { display:grid; grid-template-columns:auto 1fr; align-items:end; gap:.5rem 3rem; padding:1.25rem 0 2.25rem; }
+.verdict h1 { font-family:Bahnschrift,"DIN Alternate",var(--face); font-size:clamp(3.25rem,8.6vw,7.5rem); line-height:.98; letter-spacing:-.035em; }
+.verdict .num { color:var(--c); }
+.tally { display:flex; flex-wrap:wrap; gap:.35rem 1.5rem; padding-bottom:.65rem; }
+.tally li { display:flex; align-items:center; gap:.45rem; }
+.tally p { color:var(--dim); text-wrap:balance; }
+
+/* The ruler. It stays in view, and --x (0 to 100) moves the cursor through every strip at once. */
+.ruler { position:sticky; top:0; z-index:4; margin-right:calc(var(--right) + var(--gap)); padding:2rem 0 .5rem calc(var(--left) + var(--gap)); background:var(--ground); }
+.scale { position:relative; height:4.25rem; border-radius:.25rem; background:var(--day); }
+.scale::after { content:""; position:absolute; top:0; bottom:-.5rem; left:calc(var(--x) * 1%); width:2px; margin-left:-1px; background:var(--cursor); pointer-events:none; }
+.dark { position:absolute; inset:0; overflow:hidden; border-radius:.25rem; }
+.dark i { position:absolute; top:0; bottom:0; background:var(--night); }
+.hour { position:absolute; bottom:.4rem; transform:translateX(-50%); color:var(--dim); font-size:.875rem; }
+.hour::before { content:""; position:absolute; left:50%; bottom:1.6rem; width:1.5px; height:.5rem; background:var(--dim); }
+.midnight { position:absolute; top:0; bottom:1.7rem; width:1.5px; background:var(--rule); }
+.date { position:absolute; top:.25rem; color:var(--dim); font-size:.8125rem; white-space:nowrap; }
+.date.before { transform:translateX(calc(-100% - .6rem)); }
+.date.after { transform:translateX(.6rem); }
+.flag { position:absolute; bottom:100%; left:calc(var(--x) * 1%); transform:translateX(calc(var(--x) * -1%)); padding:.05rem .6rem; border-radius:.2rem .2rem 0 0; background:var(--cursor); color:var(--ground); font-size:.9375rem; font-weight:600; white-space:nowrap; pointer-events:none; }
+.scale input { -webkit-appearance:none; appearance:none; position:absolute; top:0; left:-1.1rem; width:calc(100% + 2.2rem); height:100%; margin:0; border-radius:.4rem; background:none; cursor:ew-resize; touch-action:pan-y; }
+.scale input::-webkit-slider-thumb { -webkit-appearance:none; width:2.2rem; height:2.75rem; border:0; background:radial-gradient(circle,var(--ground) 0 .22rem,var(--cursor) .26rem .62rem,transparent .66rem); }
+.scale input::-moz-range-thumb { width:2.2rem; height:2.75rem; border:0; background:radial-gradient(circle,var(--ground) 0 .22rem,var(--cursor) .26rem .62rem,transparent .66rem); }
+.then { position:absolute; top:2rem; left:0; width:var(--left); min-height:4.25rem; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:.35rem; line-height:1.35; }
+.then p, .tip { color:var(--dim); }
+.then b { color:var(--ink); font-weight:600; }
+.tip { display:none; }
+
+/* One strip per probe: a thin line is normal, everything else is a block with its own texture, dots are "no record". */
+.strip { position:relative; height:.75rem; background:radial-gradient(circle,var(--rule) 1px,transparent 1.4px) 0 50%/.5rem 100% repeat-x; }
+.strip i { position:absolute; top:0; bottom:0; min-width:3px; }
+.strip .ok { top:calc(50% - 1.5px); bottom:auto; height:3px; background:var(--c); transform-origin:left; }
+.strip .down { background:var(--c); }
+.strip .stale { background:repeating-linear-gradient(115deg,var(--c) 0 4px,transparent 4px 8px); }
+.strip .unknown { border:2px dotted var(--c); }
+.strip::after { content:""; position:absolute; top:calc(var(--over,.9rem) * -1); bottom:calc(var(--over,.9rem) * -1); left:calc(var(--x) * 1%); width:2px; margin-left:-1px; background:var(--cursor); opacity:.85; }
+
+/* Problems */
+.case, summary, .line.none { display:grid; grid-template-columns:var(--left) 1fr var(--right); column-gap:var(--gap); }
+.case { align-items:start; padding:1.15rem 0 1.25rem; border-top:1.5px solid var(--rule); }
+.tip + .case { margin-top:1.5rem; }
+.case h2 { font-size:1.375rem; overflow-wrap:anywhere; }
+.case .strip { --over:.7rem; height:2.25rem; }
+.kind { color:var(--dim); font-size:.9375rem; }
+.state { display:flex; gap:.45rem; margin-top:.3rem; }
+.state .ic { margin-top:.12rem; }
+.state b { font-weight:600; }
+.mark { position:relative; height:1.5rem; color:var(--c); font-size:.9375rem; font-weight:600; white-space:nowrap; }
+.mark span { position:absolute; left:var(--at); }
+.mark.flip span { left:auto; right:calc(100% - var(--at)); }
+.sub { margin-top:.6rem; }
+.why { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem 1.25rem; margin-top:.6rem; }
+.why p { min-width:0; color:var(--dim); }
+.sub + .why { margin-top:.15rem; }
+.shut { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.more { margin-top:.5rem; font-size:.9375rem; }
+.when { padding-top:1.35rem; }
+.when div { display:flex; justify-content:space-between; gap:1rem; }
+.when dt { color:var(--dim); white-space:nowrap; }
+.when dd { text-align:right; }
+.when .lead dd { color:var(--c); font-weight:600; }
+
+/* Everything else, by type */
+.group { padding-top:2.25rem; }
+.group header { display:flex; align-items:baseline; gap:.9rem; padding-bottom:.35rem; }
+.group h2 { font-size:1.125rem; }
+.group header p { color:var(--dim); font-size:.9375rem; }
+summary, .line.none { align-items:center; min-height:2.875rem; border-top:1px solid var(--rule); }
+summary { cursor:pointer; list-style:none; }
+summary::-webkit-details-marker { display:none; }
+.name { padding:.35rem 0; line-height:1.25; overflow-wrap:anywhere; }
+.line.none .name { padding-left:1rem; }
+summary .name::before { content:""; display:inline-block; width:.4rem; height:.4rem; margin:0 .6rem .12rem 0; border:solid var(--dim); border-width:0 2px 2px 0; transform:rotate(-45deg); transition:transform .16s; }
+[open] .name::before { transform:rotate(45deg); }
+.read { display:flex; align-items:center; gap:.45rem; color:var(--dim); font-size:.9375rem; line-height:1.3; }
+.read .ic { width:1.05rem; height:1.05rem; }
+.inside { max-width:46rem; margin-left:calc(var(--left) + var(--gap)); padding:.35rem 0 1.4rem; color:var(--dim); }
+.facts, .runs b { color:var(--ink); }
+.runs { margin-top:.5rem; }
+.runs li { display:flex; flex-wrap:wrap; align-items:center; gap:.1rem .6rem; padding:.15rem 0; }
+.runs .ic { width:1rem; height:1rem; }
+.runs b { font-weight:600; }
+.runs em { margin-left:auto; font-style:normal; }
+
+.key { display:grid; grid-template-columns:repeat(5,1fr); gap:1rem 1.5rem; margin-top:3rem; padding-top:1.25rem; border-top:1.5px solid var(--rule); }
+.key b { display:flex; align-items:center; gap:.45rem; font-weight:600; }
+.key .strip { height:1.25rem; margin:.45rem 0; }
+.key .strip::after { display:none; }
+.key p { color:var(--dim); font-size:.9375rem; line-height:1.4; }
+
+/* While the ruler shows a past moment, facts about now step aside. */
+.past .when, .past .why, .past .sub, .past .more, .past .inside p { visibility:hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .strip .ok { animation:expose .7s cubic-bezier(.2,.7,.2,1) backwards; }
+  .strip :not(.ok) { animation:strike .3s .55s backwards; }
+  @keyframes expose { from { transform:scaleX(0); } }
+  @keyframes strike { from { opacity:0; transform:scaleY(.2); } }
+}
+@media (max-width:60rem) {
+  :root { --left:11.5rem; --right:11rem; --gap:1rem; }
+  .page { padding:0 1.5rem 3rem; }
+  .verdict { grid-template-columns:1fr; }
+  .ruler { margin-right:0; }
+  .case, summary, .line.none { grid-template-columns:var(--left) 1fr; }
+  .when { grid-column:2; padding-top:.75rem; }
+  .read { grid-column:2; margin-top:-.35rem; padding-bottom:.4rem; }
+  .key { grid-template-columns:repeat(3,1fr); }
+}
+@media (max-width:40rem) {
+  .page { padding:0 1.125rem 2.5rem; }
+  .top { gap:.75rem; min-height:4rem; }
+  .verdict { padding:.5rem 0 1.75rem; }
+  .tally { gap:.35rem 1.1rem; }
+  .ruler { padding-left:0; }
+  .scale { height:3.75rem; }
+  .hour { font-size:.8125rem; }
+  .tip { display:block; padding:.6rem 0 1.1rem; }
+  .then { display:none; }
+  .past .then { position:fixed; z-index:9; inset:auto 0 0; width:auto; min-height:0; display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:1rem; padding:.6rem 1.125rem; background:var(--cursor); }
+  .past .then :is(p, b, .control) { color:var(--ground); }
+  .past .then .control { border-color:var(--ground); }
+  .past .page { padding-bottom:6rem; }
+  .case { grid-template-columns:1fr; row-gap:.2rem; padding:1rem 0 1.25rem; }
+  .tip + .case { margin-top:0; }
+  .case .strip { height:1.875rem; }
+  .kind { float:right; margin-top:.2rem; }
+  .when { grid-column:1; }
+  summary, .line.none { grid-template-columns:minmax(0,1fr) auto; row-gap:.2rem; padding:.55rem 0 .75rem; }
+  .line .name { padding:0; }
+  .line .strip { grid-column:1 / -1; --over:.25rem; }
+  .line .read { grid-column:2; grid-row:1; margin:0; padding:0; text-align:right; }
+  .own .read { grid-column:1 / -1; grid-row:3; justify-self:start; padding-top:.2rem; text-align:left; }
+  .inside { margin-left:0; }
+  .key { grid-template-columns:1fr; gap:.9rem; }
+  .key div { display:grid; grid-template-columns:8rem 1fr; gap:0 1rem; }
+  .key .strip { margin:.3rem 0 0; }
+  .key p { grid-column:1 / -1; margin-top:.25rem; }
+}
 </style>
+<noscript><style>button, .scale input, .then, .tip { display:none !important; } .shut { display:block; }</style></noscript>
 </head>
 <body>
-<h1>Watchtower</h1>
-<div class="refresh">Last refreshed: {{ now }} HKT</div>
-
-<div class="probes">
-{% for name, checks in checks.items() %}
-{% set last = checks[0] if checks else none %}
-<div class="probe-card {{ 'up' if last and last.up else 'down' }}">
-  <div class="probe-name">{{ name }}</div>
-  <div class="probe-type">{{ last.probe_type if last else 'no data' }}</div>
-  <div class="status">
-    <div class="dot {{ 'green' if last and last.up else 'red' }}"></div>
-    <span>{{ 'UP' if last and last.up else 'DOWN' if last else 'NO DATA' }}</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ok" viewBox="0 0 20 20"><circle cx="10" cy="10" r="5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 1.8 19 17.6H1z"/></symbol>
+  <symbol id="i-stale" viewBox="0 0 20 20"><path d="M3.2 1.5h13.6v2.6L11.6 10l5.2 5.9v2.6H3.2v-2.6L8.4 10 3.2 4.1z"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 .8 19.2 10 10 19.2.8 10zM7 8.2h1.9c0-.8.5-1.2 1.2-1.2s1.1.4 1.1 1c0 .5-.2.8-.9 1.3-.9.6-1.2 1.2-1.2 2.3h1.8c0-.6.2-.9.9-1.3.9-.6 1.4-1.3 1.4-2.4 0-1.6-1.2-2.6-3-2.6S7 6.5 7 8.2zM9 12.6v1.9h1.9v-1.9z"/></symbol>
+  <symbol id="i-none" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.2 3.2"/></symbol>
+</svg>
+<div class="page">
+<header class="top"><strong>Watchtower</strong><time id="made">資料時間 {{ now[11:16] }}</time><a class="control" href="">更新</a></header>
+<p id="aged" class="aged" role="status" hidden>呢頁已經舊咗，撳「更新」先係而家嘅情況。</p>
+<main>
+<section class="verdict">
+  <h1 id="big">{% if head.count %}<span class="num {{ head.tone }}">{{ head.count }}</span> 項要睇{% else %}{{ head.big }}{% endif %}</h1>
+  <ul class="tally" id="tally">
+    {%- for s in ['down', 'stale', 'unknown', 'none'] %}{% set n = rows|selectattr('state', 'equalto', s)|list|length %}{% if n %}
+    <li>{{ icon(s) }}{{ names[s] }} {{ n }}</li>{% endif %}{% endfor %}
+    {%- if head.note %}
+    <li><p>{{ head.note }}</p></li>{% endif %}
+  </ul>
+</section>
+{% if rows %}
+<div class="sheet">
+  <div class="ruler">
+    <div class="scale">
+      {%- set dusk = x(18 * 60)|float %}{% set dawn = x(6 * 60)|float %}
+      <div class="dark">{% if dusk < dawn %}<i style="left:{{ dusk }}%;right:{{ 100 - dawn }}%"></i>{% else %}<i style="left:0;right:{{ 100 - dawn }}%"></i><i style="left:{{ dusk }}%;right:0"></i>{% endif %}</div>
+      {%- if 90 < now_min < 1350 %}
+      <i class="midnight" style="left:{{ x(0) }}%"></i><span class="date before" style="left:{{ x(0) }}%">尋日</span><span class="date after" style="left:{{ x(0) }}%">今日</span>
+      {%- endif %}
+      {%- for h in range(0, 24, 3) if 70 < (now_min - h * 60) % 1440 < 1420 %}
+      <span class="hour" style="left:{{ x(h * 60) }}%">{{ '%02d'|format(h) }}</span>
+      {%- endfor %}
+      <input type="range" id="when" min="0" max="1440" step="1" value="1440" autocomplete="off" aria-label="拖返去之前嘅時間" aria-valuetext="而家">
+      <span class="flag" id="flag">而家 {{ now[11:16] }}</span>
+    </div>
+    <div class="then" id="then"><p id="hint">拖條時間尺，睇返之前嘅情況。</p><button type="button" class="control" id="back" hidden>返去而家</button></div>
   </div>
-  <div class="meta">
-    {% if last and last.response_time_ms %}{{ "%.0f"|format(last.response_time_ms) }}ms{% endif %}
-    {% if last and last.conclusion %}│ conclusion={{ last.conclusion }}{% endif %}
-    {% if last and last.stale %}│ STALE{% endif %}
-    {% if last and last.rates_count %}│ {{ last.rates_count }} rates{% endif %}
-  </div>
-  <div class="meta {{ 'error' if last and not last.up else '' }}">
-    {% if last and last.error_message %}{{ last.error_message }}{% endif %}
-    {% if last and last.matched_keywords %}{{ last.matched_keywords|join(', ') }}{% endif %}
-  </div>
-  <div class="meta">{{ last.created_at if last else '' }}</div>
+  <p class="tip">拖條時間尺，睇返之前嘅情況。</p>
+  {% for r in trouble %}{% set mark = '%.2f'|format((1440 - r.since) / 14.4) %}
+  <article class="case {{ r.state }}" data-name="{{ r.name }}">
+    <div><span class="kind">{{ dict(groups)[r.group] }}</span><h2>{{ r.name }}</h2>
+      <p class="state read-now">{{ icon(r.state) }}<span><b>{{ names[r.state] }}</b>　{{ r.say }}</span></p></div>
+    <div>
+      <p class="mark{{ ' flip' if mark|float > 45 }}" style="--at:{{ mark }}%"><span>{{ at(r.since_at) }} {{ '之前已經開始' if r.edge else '之後冇結果' if r.mute else '開始' }}</span></p>
+      {{ strip(r) }}
+      {%- if r.hits %}<p class="sub">{{ r.hits|join('、') }}</p>{% endif %}
+      {%- if r.late and not r.mute %}<p class="sub">最後一次結果係 {{ at(r.checked) }}，之後冇再收到。</p>{% endif %}
+      {%- set long = r.text|length > 330 %}
+      <div class="why">{% if r.text %}<p class="raw{{ ' shut' if long }}">{{ r.text }}</p>{% endif %}{% for f in r.facts %}<p>{{ f }}</p>{% endfor %}</div>
+      {%- if long %}<button type="button" class="control more">睇全文</button>{% endif %}
+    </div>
+    <dl class="when">
+      <div class="lead"><dt>{{ '冇更新' if r.mute else '已經' }}</dt><dd>{{ lasted(r.since, r.edge) }}</dd></div>
+      <div><dt>{{ r.word.last }}</dt><dd>{{ at(r.good_at) if r.good_at else '未見過' }}</dd></div>
+    </dl>
+  </article>
+  {% endfor %}
+  {%- if back %}
+  <section class="group">
+    <header><h2>已經好返</h2><p>24 小時內出過問題，而家正常</p></header>
+    {% for r in back %}{{ line(r, recovered(r)) }}
+    {% endfor %}
+  </section>
+  {% endif %}
+  {%- for id, title in groups %}{% set here = rows|selectattr('group', 'equalto', id)|list %}{% set calm = here|rejectattr('name', 'in', placed)|sort(attribute='name')|list %}{% if calm %}
+  <section class="group">
+    <header><h2>{{ title }}</h2><p>{% if id == 'none' %}{{ '唔計入「要睇」' if seen else '全部都冇' }}{% elif halted %}冇新結果{% elif calm|length == here|length %}{{ here|length }} 項全部正常{% else %}{{ calm|length }} 項正常，{{ here|length - calm|length }} 項喺上面{% endif %}</p></header>
+    {% for r in calm %}{% if r.state == 'none' %}<div class="line none" data-name="{{ r.name }}"><span class="name">{{ r.name }}</span>{{ strip(r) }}<span class="read read-now">{{ icon('none') }}<span>{{ r.say }}</span></span></div>
+    {% else %}{{ line(r, r.say) }}
+    {% endif %}{% endfor %}
+  </section>
+  {% endif %}{% endfor %}
+  <section class="key" aria-label="圖例">
+    {%- for s, why in [('ok', '準時有結果，而且正常。'), ('down', '證實出咗事：冇回應、內容唔啱，或者慢過五秒。'), ('stale', '有結果但係舊嘅，或者兩個週期都冇新結果。'), ('unknown', '有檢查，但攞唔到證據，唔知好定壞。'), ('none', '呢頁冇嗰段時間嘅紀錄。')] %}
+    <div><b>{{ icon(s) }}{{ names[s] }}</b><div class="strip" aria-hidden="true">{% if s != 'none' %}<i class="{{ s }}" style="left:0;right:0"></i>{% endif %}</div><p>{{ why }}</p></div>
+    {%- endfor %}
+  </section>
 </div>
-{% endfor %}
+{% endif %}
+</main>
 </div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
 
-<table>
-  <tr>
-    <th>Probe</th>
-    <th>Status</th>
-    <th>Response Time</th>
-    <th>Details</th>
-    <th>Time</th>
-  </tr>
-{% for name, checks in checks.items() %}
-{% for check in checks[:20] %}
-  <tr class="{{ 'up' if check.up else 'down' }}">
-    <td>{{ name }}</td>
-    <td>{{ 'UP' if check.up else 'DOWN' }}</td>
-    <td>{{ "%.0f"|format(check.response_time_ms) + 'ms' if check.response_time_ms else '-' }}</td>
-    <td>
-      {% if check.conclusion %}{{ check.conclusion }}{% endif %}
-      {% if check.stale %}STALE{% endif %}
-      {% if check.matched_keywords %}{{ check.matched_keywords|join(', ') }}{% endif %}
-      {% if check.error_message %}{{ check.error_message }}{% endif %}
-    </td>
-    <td>{{ check.created_at }}</td>
-  </tr>
-{% endfor %}
-{% endfor %}
-</table>
+  // A tab left open must not keep saying that everything is fine.
+  const made = Date.parse('{{ now[:10] }}T{{ now[11:19] }}+08:00');
+  const tick = () => {
+    const old = Math.floor((Date.now() - made) / 60000);
+    if (old > 1) $('made').textContent = (old < 60 ? old + ' 分鐘' : Math.floor(old / 60) + ' 小時') + '前嘅資料';
+    $('aged').hidden = old < 10;
+  };
+  tick();
+  setInterval(tick, 20000);
+  document.addEventListener('visibilitychange', tick);
 
-<div class="footer">Watchtower — self-hosted on AWS Lightsail</div>
+  for (const button of document.querySelectorAll('.more')) button.onclick = () => {
+    button.textContent = button.previousElementSibling.firstElementChild.classList.toggle('shut') ? '睇全文' : '收返埋';
+  };
+
+  // The ruler: answer the headline, the counts and every row again for the moment under the cursor.
+  const when = $('when');
+  if (!when) return;
+  const start = {{ now_min }}, names = {{ names|tojson }}, answer = $('big').innerHTML, counts = $('tally').innerHTML;
+  const icon = s => '<svg class="ic ' + s + '" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-' + s + '"/></svg>';
+  const clock = ago => {
+    const t = (start - ago + 1440) % 1440, two = n => String(n).padStart(2, '0');
+    return (ago > start ? '尋日 ' : '') + two(Math.floor(t / 60)) + ':' + two(t % 60);
+  };
+  const rows = [...document.querySelectorAll('[data-name]')].map(el => {
+    const read = el.querySelector('.read-now');
+    return { read, was: read.innerHTML, runs: [...el.querySelectorAll('.strip i')].map(i => ({ s: i.className, from: +i.dataset.a, to: +i.dataset.b })) };
+  });
+  const show = () => {
+    const ago = 1440 - when.value, now = ago === 0, time = clock(ago), count = { down: 0, stale: 0, unknown: 0, none: 0, ok: 0 };
+    for (const r of rows) {
+      const s = (r.runs.find(run => run.from >= ago && run.to <= ago) || { s: 'none' }).s;
+      count[s]++;
+      r.read.innerHTML = now ? r.was : icon(s) + '<span><b>' + names[s] + '</b></span>';
+    }
+    const bad = count.down + count.stale + count.unknown;
+    const said = bad ? bad + ' 項有事' : count.ok ? '冇嘢壞' : '冇紀錄';
+    $('big').innerHTML = now ? answer : said;
+    $('tally').innerHTML = now ? counts : ['down', 'stale', 'unknown', 'none'].filter(s => count[s]).map(s => '<li>' + icon(s) + names[s] + ' ' + count[s] + '</li>').join('') + '<li><p>' + time + ' 嗰一刻</p></li>';
+    $('flag').textContent = (now ? '而家 ' : '') + time;
+    $('hint').innerHTML = now ? '拖條時間尺，睇返之前嘅情況。' : '睇緊 <b>' + time + '</b> 嗰一刻嘅情況。';
+    $('back').hidden = now;
+    when.setAttribute('aria-valuetext', now ? '而家' : time + '，' + said);
+    document.documentElement.classList.toggle('past', !now);
+    document.documentElement.style.setProperty('--x', when.value / 14.4);
+  };
+  when.oninput = show;
+  when.onkeydown = e => {
+    const by = { ArrowLeft: -5, ArrowRight: 5, PageDown: -60, PageUp: 60 }[e.key];
+    if (by) { e.preventDefault(); when.value = +when.value + by; show(); }
+  };
+  $('back').onclick = () => { when.value = 1440; show(); when.focus(); };
+})();
+</script>
 </body>
 </html>
