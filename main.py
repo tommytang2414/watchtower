@@ -271,11 +271,13 @@ app = FastAPI(title="Watchtower", lifespan=lifespan)
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
     """Serve the HTML dashboard."""
-    now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S HKT")
+    now = datetime.now(timezone(timedelta(hours=8)))
     # A five-minute probe stores 288 rows a day. With fewer, the page cannot say when an older fault began.
-    checks = await get_recent_checks_all(hours=24, limit_per_probe=300)
+    stored = await get_recent_checks_all(hours=24, limit_per_probe=300)
+    # List what is being checked now. The database also keeps the names of probes that ended or were removed.
+    names = sorted(p["name"] for p in PROBES if not p.get("active_until") or datetime.fromisoformat(p["active_until"]) > now)
     tmpl = _jinja_env.get_template("dashboard.html")
-    return tmpl.render(checks=checks, now=now)
+    return tmpl.render(checks={name: stored.get(name, []) for name in names}, now=now.strftime("%Y-%m-%d %H:%M:%S HKT"))
 
 
 @app.get("/health")

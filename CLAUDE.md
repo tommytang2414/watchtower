@@ -223,10 +223,11 @@ sudo journalctl -u watchtower -f
 
 ## Changelog
 
-### 2026-12-24 — Dashboard rewritten (branch `feat/ui-uplift`, not deployed)
+### 2026-12-26 — Dashboard rewritten
 - The page now opens with one answer, lists problems first with their start time and last normal result, and replaces the check table with one 24-hour strip per probe.
 - It separates five states: normal, fault, stale, no data and unknown. Wrong content, a response over 5 s and a probe that stopped reporting no longer look normal.
 - `dashboard()` passes up to 300 rows per probe instead of 20, which covers 24 hours of a five-minute probe. Raise it if a probe ever runs more often.
+- It lists the probes in `config.py` that have not passed their `active_until`, with or without results. The database also keeps older names, which used to stay on the page as no data.
 - Probes, notifications, database, `/health` and `/api/checks` are unchanged.
 
 ### 2026-11-28 — SSH authentication signal probe

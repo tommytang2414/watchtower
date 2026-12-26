@@ -1,6 +1,6 @@
 """What the dashboard says for a given check history. Synthetic rows only; nothing is probed or sent."""
 import asyncio
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from html import unescape
 from importlib.util import find_spec
@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-# Same arguments as main.py; the last two tests go through main.dashboard() itself.
+# Same arguments as main.py; the last three tests go through main.dashboard() itself.
 TEMPLATES = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / 'templates')),
                         autoescape=select_autoescape(['html', 'xml']))
 NOW = datetime.fromisoformat('2026-12-24T03:42:10+08:00')
@@ -39,6 +39,17 @@ def render(checks):
 def text(html):
     body = re.sub(r'<(script|style|title)\b.*?</\1>', ' ', html.split('<body>')[1], flags=re.S)
     return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', ' ', body)))
+
+
+@contextmanager
+def monitor(*probes):
+    """main.py and storage.py with only these probes configured and an empty database."""
+    import main
+    import storage
+    with tempfile.TemporaryDirectory() as folder, patch.object(main, 'PROBES', list(probes)), \
+            patch.object(storage, 'DATABASE_PATH', str(Path(folder) / 'test.db')):
+        asyncio.run(storage.init_db())
+        yield main, storage
 
 
 class Dashboard(unittest.TestCase):
@@ -143,11 +154,8 @@ class Dashboard(unittest.TestCase):
 
     @unittest.skipUnless(find_spec('aiosqlite'), 'needs requirements.txt')
     def test_real_route_renders_stored_rows(self):
-        import main
-        import storage
-        with tempfile.TemporaryDirectory() as folder, patch.object(storage, 'DATABASE_PATH', str(Path(folder) / 'test.db')):
-            asyncio.run(storage.init_db())
-            self.assertIn('未有檢查紀錄', asyncio.run(main.dashboard()))
+        with monitor({'name': 'shop'}, {'name': 'rates'}) as (main, storage):
+            self.assertIn('全部冇結果', asyncio.run(main.dashboard()))
             asyncio.run(storage.record_check('shop', 'http', True, 120.5, 200, content_ok=True))
             asyncio.run(storage.record_check('rates', 'http', False, error_message='<b>Timeout</b> after 10s'))
             html = asyncio.run(main.dashboard())
@@ -156,17 +164,29 @@ class Dashboard(unittest.TestCase):
 
     @unittest.skipUnless(find_spec('aiosqlite'), 'needs requirements.txt')
     def test_real_route_reaches_back_a_whole_day(self):
-        import main
-        import storage
         now = datetime.now(timezone(timedelta(hours=8)))
         rows = [('shop', 'http', int(n >= 280), (now - timedelta(minutes=3 + 5 * n)).isoformat()) for n in range(287)]
-        with tempfile.TemporaryDirectory() as folder, patch.object(storage, 'DATABASE_PATH', str(Path(folder) / 'test.db')):
-            asyncio.run(storage.init_db())
+        with monitor({'name': 'shop'}) as (main, storage):
             with closing(sqlite3.connect(storage.DATABASE_PATH)) as db:
                 db.executemany('INSERT INTO checks (probe_name, probe_type, up, created_at) VALUES (?, ?, ?, ?)', rows)
                 db.commit()
             said = text(asyncio.run(main.dashboard()))
         self.assertIn('已經 23 小時', said)
+
+    @unittest.skipUnless(find_spec('aiosqlite'), 'needs requirements.txt')
+    def test_real_route_lists_exactly_what_is_being_checked(self):
+        probes = [{'name': 'shop'}, {'name': 'ending', 'active_until': '2999-01-01T00:00:00+08:00'},
+                  {'name': 'ended', 'active_until': '2026-11-13T08:00:00+08:00'}]
+        with monitor(*probes) as (main, storage):
+            for name in ('shop', 'ending', 'ended', 'removed'):
+                asyncio.run(storage.record_check(name, 'http', name in ('shop', 'ending')))
+            html = asyncio.run(main.dashboard())
+            main.PROBES.append({'name': 'never-reported'})
+            with_silent = asyncio.run(main.dashboard())
+        self.assertEqual(re.findall(r'data-name="([^"]+)"', html), ['ending', 'shop'])
+        self.assertIn('<title>全部正常 · Watchtower</title>', html)
+        self.assertIn('<title>冇嘢要睇 · Watchtower</title>', with_silent)
+        self.assertIn('never-reported', with_silent)
 
 
 if __name__ == '__main__':

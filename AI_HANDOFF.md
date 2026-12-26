@@ -1,8 +1,8 @@
 # AI Handoff
 
-Updated 25 December 2026.
+Updated 26 December 2026.
 
-**UI uplift**, branch `feat/ui-uplift` from `main` `e821813`. The owner accepted the 24-hour version on 25 December. Not pushed, merged or deployed; these wait for the owner's approval. `templates/dashboard.html` is rewritten, `tests/test_dashboard.py` is new, and `dashboard()` passes 300 rows per probe instead of 20. Probes, notifications, database, `/health` and `/api/checks` are unchanged. All 74 tests pass with `requirements.txt` installed. Not checked with production data, on Safari or on a physical phone, and not timed on the server. Pushing `main` also publishes three earlier local commits. Deploy with `-CodeOnly`, which leaves the live packages alone.
+**UI uplift**, branch `feat/ui-uplift` from `main` `e821813`. The owner accepted the 24-hour version on 25 December and approved the release on 26 December. Not deployed yet. `templates/dashboard.html` is rewritten, `tests/test_dashboard.py` is new, and `dashboard()` passes 300 rows per probe instead of 20, for the probes that are configured and have not ended. Probes, notifications, database, `/health` and `/api/checks` are unchanged. All 75 tests pass with `requirements.txt` installed. Not checked on Safari or on a physical phone. Deploy with `-CodeOnly`, which leaves the live packages alone.
 
 **Production** runs source `d4c756d`.
 
