@@ -2,11 +2,11 @@
 
 Updated 26 December 2026.
 
-**UI uplift**, branch `feat/ui-uplift` from `main` `e821813`. The owner accepted the 24-hour version on 25 December and approved the release on 26 December. Not deployed yet. `templates/dashboard.html` is rewritten, `tests/test_dashboard.py` is new, and `dashboard()` passes 300 rows per probe instead of 20, for the probes that are configured and have not ended. Probes, notifications, database, `/health` and `/api/checks` are unchanged. All 75 tests pass with `requirements.txt` installed. Not checked on Safari or on a physical phone. Deploy with `-CodeOnly`, which leaves the live packages alone.
+**Production** runs source `32bf1ad`, deployed on 26 December with `deploy.ps1 -CodeOnly`. Rollback: `~/watchtower/backups/monitor-code-20261226-140454.tgz` holds the previous code, `d4c756d`. Older code backups are no longer on the server.
 
-**Production** runs source `d4c756d`.
+**Dashboard.** The UI uplift is live. `dashboard()` passes 300 rows per probe, for the probes that are configured and have not ended. Probes, notifications, database, `/health` and `/api/checks` are unchanged. All 75 tests pass locally and on the server with `requirements.txt` installed, and the page matched a separate reading of the production rows. Not checked on Safari or on a physical phone.
 
-**Dependencies** (SEC-03-T007). The VPS has used the six-package profile since 16 December and all 18 known cases map to patched versions. The earlier environment is kept for rollback, the relay keeps its own, and the sampled deployed declaration still lists the older set. See [dependency inventory](DEPENDENCY_INVENTORY.md) and the private DEV-01-T009 manifest. DEV-02 owns AVM recording.
+**Dependencies** (SEC-03-T007). The VPS has used the six-package profile since 16 December, all 18 known cases map to patched versions, and the deployed declaration now matches `main`. The live `venv` is a link into `~/watchtower/staging/dependency-review-20261213-330e694-8ci8s4s3`, so keep that folder. The environment before it was not found under `~/watchtower` on 26 December. The relay keeps its own. See [dependency inventory](DEPENDENCY_INVENTORY.md) and the private DEV-01-T009 manifest. DEV-02 owns AVM recording.
 
 **Mac monitoring.** The Mac collector, Windows relay and VPS receiver run every five minutes. A missing active mapping reports a heartbeat gap. Mac probes stay outside AI triage. Windows logoff or shutdown and Mac logout can interrupt visibility, and the VPS cannot report its own outage. Evidence: `evidence/mac-health-rollout-20261202/`. OPS-10 owns operational acceptance through SEC-03.
 
