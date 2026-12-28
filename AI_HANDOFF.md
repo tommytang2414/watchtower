@@ -1,10 +1,12 @@
 # AI Handoff
 
-Updated 26 December 2026.
+Updated 29 December 2026.
 
-**Production** runs source `32bf1ad`, deployed on 26 December with `deploy.ps1 -CodeOnly`. Rollback: `~/watchtower/backups/monitor-code-20261226-140454.tgz` holds the previous code, `d4c756d`. Older code backups are no longer on the server.
+**Production** runs source `5caabda`, deployed on 29 December with `deploy.ps1 -CodeOnly`. All 15 deployed files match the commit. Rollback: `~/watchtower/backups/monitor-code-20261229-015302.tgz` holds the previous code, `32bf1ad`.
 
-**Dashboard.** The UI uplift is live. `dashboard()` passes 300 rows per probe, for the probes that are configured and have not ended. Probes, notifications, database, `/health` and `/api/checks` are unchanged. All 75 tests pass locally and on the server with `requirements.txt` installed, and the page matched a separate reading of the production rows. Not checked on Safari or on a physical phone.
+**Website attack check.** `winwin-web-security` now counts the website's own access log on the server, after the site left Vercel. The first live count matched a separate reading. The limit of 50 different refused paths was carried over from blocked requests on Vercel; look again after a week of real traffic. Rules: `docs/web-security.md`. The Windows task `WatchtowerWebSecurity` only uploads the daily Scanner result.
+
+**Dashboard.** The UI uplift is live. `dashboard()` passes 300 rows per probe, for the probes that are configured and have not ended. All 77 tests pass locally and on the server. Not checked on Safari or on a physical phone.
 
 **Dependencies** (SEC-03-T007). The VPS has used the six-package profile since 16 December, all 18 known cases map to patched versions, and the deployed declaration now matches `main`. The live `venv` is a link into `~/watchtower/staging/dependency-review-20261213-330e694-8ci8s4s3`, so keep that folder. The environment before it was not found under `~/watchtower` on 26 December. The relay keeps its own. See [dependency inventory](DEPENDENCY_INVENTORY.md) and the private DEV-01-T009 manifest. DEV-02 owns AVM recording.
 

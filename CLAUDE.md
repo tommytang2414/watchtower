@@ -223,6 +223,10 @@ sudo journalctl -u watchtower -f
 
 ## Changelog
 
+### 2026-12-29 — Website attack check reads the server's own log
+- `winwin-web-security` had reported `requests=0` as normal since the website left Vercel. It now reads Caddy's access log; rules and limits are in `docs/web-security.md`.
+- Production deploy: commit `5caabda`, `deploy.ps1 -CodeOnly`. Backup: `~/watchtower/backups/monitor-code-20261229-015302.tgz`. First result: 55 requests, the same as a separate count of the log; no alert was sent.
+
 ### 2026-12-26 — Dashboard rewritten
 - The page now opens with one answer, lists problems first with their start time and last normal result, and replaces the check table with one 24-hour strip per probe.
 - It separates five states: normal, fault, stale, no data and unknown. Wrong content, a response over 5 s and a probe that stopped reporting no longer look normal.
