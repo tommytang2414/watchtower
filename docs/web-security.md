@@ -1,36 +1,34 @@
-# Website request and WAF telemetry
+# Website attack indicators
 
-The owner authorized website request/WAF detection on 2026-11-28. The initial scope is the existing WinWin production Vercel project and its apex/www hostnames, using the already authenticated local account. This is read-only collection and dashboard reporting. No WAF rule, challenge setting, IP block, authentication, billing plan or website deployment changes are made.
+`winwin-web-security` reads the website's own access log every five minutes and counts the last 30 minutes. It only observes. Nothing is blocked, and no website or firewall setting is changed from here.
 
-## Data flow and rules
+## Where the numbers come from
 
-`WatchtowerWebSecurity` runs `relay/web_security.py` every five minutes on the Windows PC while its owner is logged on. The collector uses pinned local Vercel CLI 68.0.0, explicit project/team/host arguments and only the `action` and `rule` dimensions. It sends aggregate counts over the existing `vps` SSH alias to `~/watchtower/heartbeats/web-security.json`. The existing 30-minute relay and its triage remain separate. Configuration allows at most two hosts: four 45-second provider calls plus one 45-second upload fit the four-minute task cap.
+Caddy serves the website on the same server as Watchtower and writes one JSON line per request to the file named in `config.py`. Its settings live in the website's repository, `deploy/winwin.caddy`. Each line has the time, method, path, status, size and duration. The visitor's address, browser, headers and the part of the URL after `?` are never written. `probes/web_security.py` keeps paths in memory only while it counts; the database, dashboard and emails get totals and signal names.
 
-`probes/web_security.py` runs every five minutes on the VPS. The `web-traffic-v1` rules identify any provider deny/challenge/rate-limit action, WAF rule matches, requests matching five fixed probe paths (`/.env`, `/.git/config`, `/wp-login.php`, `/xmlrpc.php`, `/actuator/env`), at least 50 mitigations or at least 1,000 requests in the observed 30-minute window. These thresholds are initial investigation indicators, not an adaptive baseline or proof of compromise. WAF rule counts can overlap requests. Rolling windows must not be summed as unique events.
+Caddy starts a new file by size, so the probe reads every file that was written to within the window.
 
-Queries cover closed five-minute buckets, with a five-minute ingestion delay. Collection and the probe add further delay; this is periodic monitoring, not an inline detector. The provider's existing mitigations remain its own behavior. No SQLi/XSS body inspection, authenticated application events, origin bypass, other sites, all path variants or full Internet attack coverage is claimed. Provider-reported aggregates are not independently reconciled to raw requests; upstream omissions can remain undetected.
+## Rules `web-traffic-v2`
 
-Provider filters, windows, granularity, time-series totals, action totals and required dimensions are checked. Unknown actions, malformed counters, a top list reaching 100 rows, missing dimensions, inconsistent subsets, CLI errors, source/config mismatch and telemetry older than 15 minutes fail closed. The VPS records gaps and rejects older-window replay. A successfully queried zero-traffic window is `no_signal`, not evidence of site safety. No backfill runs after the PC is offline.
+| Signal | Meaning | Email |
+|--------|---------|-------|
+| `path_scan` | 50 different paths were refused or do not exist (status 400 to 498), as when a scanner works through a list | yes |
+| `request_volume` | 3,000 requests | yes |
+| `sensitive_path_probe` | someone asked for one of five fixed paths such as `/.env` | dashboard only |
+| `collection_error` | the log cannot be read, or its last request is over 15 minutes old | yes |
 
-Only counters, rule IDs and host identity pass through the relay; raw requests, client IPs, user agents, query strings and bodies are never requested. Dashboard rows contain counts and signal names. Owner-approved private notifications now cover collection errors, mitigation bursts and volume bursts; AI triage remains disabled. See `monitor-reliability.md`. Local/VPS login state, SSH and private scope configuration are trusted; this does not defend against an already compromised collector host or service account.
+- `path_scan` counts paths, not requests. Browsers ask again and again for the same few icons a site lacks, and that must not look like a scan.
+- `request_volume` was 1,000 until 29 December 2026. Ordinary trading days passed that, so it sent several emails a day.
+- Watchtower itself opens the site every five minutes. A silent log therefore means that the log or the website stopped, never that all is quiet.
 
-## Setup and recovery
+These are reasons to look, not proof of a break-in. Slow scans, plain HTTP requests that are only redirected, requests that name another host and what a request body contains are not covered. Windows overlap, so do not add them up. Alerts stay outside AI triage; their lifecycle is in `monitor-reliability.md`.
 
-Install with `relay/setup-web-tools.ps1`; it reconstructs the isolated CLI with the checked-in package/lock and `npm ci --ignore-scripts`. Do not upgrade the global CLI or log in again implicitly. The runtime verifies the CLI package version; npm integrity protects installation, not subsequent host compromise.
+## Changing it
 
-Private `data/web-security-config.json` on both machines must be identical. Shape: `{"schema_version":1,"site":"example","project":"prj_example","scope":"example-team","hosts":["example.invalid"]}`. The digest binds each report to this scope. Never commit actual infrastructure IDs or credentials. Preserve this file during code deployment.
+Run the tests as in `AGENTS.md`, then the whole suite in a separate folder on the server, then `deploy.ps1 -CodeOnly`. Afterwards check `/health`, one natural five-minute result, and that its count matches a separate reading of the log. To go back, restore the code backup that `deploy.ps1` names.
 
-Test the collector with `python -B relay/web_security.py --print` (no upload). Run `python -B -m unittest discover -s tests` with server requirements available. Production follows `deploy.ps1`: committed origin/main, source-baseline comparison, separate VPS staging tests, code backup, restart, health/dashboard/API and a natural tick. `relay/install-web-task.ps1` creates a limited interactive-user task with IgnoreNew, StartWhenAvailable and a four-minute execution cap; inspect an existing task before changing it.
+## Before 29 December 2026
 
-Latest local receipts: `evidence/web-security/latest.json` and `upload.json`. The VPS stores only the aggregate heartbeat plus `data/web-security-state.json`. To roll back, stop/disable the new collector task and restore the recorded Watchtower code backup; preserve credentials, database and evidence. Restore the previous config only if its scope changed. Existing SSH and other probes are unaffected.
+The website ran on Vercel. A collector on the Windows PC read Vercel's firewall totals and uploaded them, and the rules counted blocked requests. When the website moved, that source went quiet and the check kept calling it normal. If the website goes back to Vercel, take `probes/web_security.py`, `relay/web_security.py`, `relay/setup-web-tools.ps1`, `relay/vercel-cli/` and this page from commit `272d3ca`.
 
-Official references verified 2026-11-28: [Vercel CLI firewall](https://vercel.com/docs/cli/firewall) and [Vercel firewall log interpretation](https://vercel.com/academy/vercel-firewall/read-the-logs). Actual read-only queries verified capability under the existing account; no paid upgrade or log drain was needed.
-
-
-## Verified operation — 2026-11-28 HKT
-
-Production runs `feb14c2` after initial `b431621`. All deployed source hashes matched the candidate; health, dashboard and API responded successfully through existing SSH. 38 tests passed both locally and in VPS staging, with nine focused local checks after the exact-window change. No public port or WAF rule was changed.
-
-`WatchtowerWebSecurity` readback confirms five-minute repetition, Limited/Interactive principal, hidden pythonw, IgnoreNew, StartWhenAvailable and four-minute cap. Manual task trigger and natural 04:42:56/04:47:57 runs exited 0 and uploaded complete scoped aggregates. VPS startup 04:43:48 and natural 04:48:48 ticks were recorded; the latter observed the 04:10-04:40 HKT window: 162 requests, 71 mitigation actions and three sensitive-path requests. These are overlapping-window indicators, not confirmed exploitation or unique incident counts. Existing SSH continued at the same natural tick; web alert rows remained zero.
-
-Receipts: `evidence/web-rollout-20261128/{baseline.json,final-startup-verification.json,natural-probe-verification.json,task-verification.json,task.xml,second-natural-task-aggregate.json}`. CLI discovery/query receipts and staging packages are retained. No task artifacts were deleted. Latest code rollback `~/watchtower/backups/monitor-code-20261128-044333.tgz` restores the first web version; `monitor-code-20261128-044116.tgz` restores the pre-web version. Disable the collector task for a full web-monitoring rollback and preserve runtime configuration/database/evidence.
+The Windows task `WatchtowerWebSecurity` and its upload keep their names, but now carry only the daily Scanner result for the `devops-scanner` probe. `data/web-security-config.json` and `data/web-security-state.json` are no longer read.

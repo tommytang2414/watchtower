@@ -15,7 +15,7 @@ from probes import scanner_health
 
 class Reliability(unittest.TestCase):
     PROBE = {'name': 'security-fixture', 'type': 'web_security', 'target': 'synthetic',
-             'notifications_enabled': True, 'alert_on': ['collection_error', 'mitigation_burst', 'request_volume']}
+             'notifications_enabled': True, 'alert_on': ['collection_error', 'path_scan', 'request_volume']}
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -32,17 +32,17 @@ class Reliability(unittest.TestCase):
             asyncio.run(main.check_and_alert(self.PROBE))
 
     def test_rule_dedup_escalation_and_outage_preserves_security(self):
-        self.check('security_signal', ['waf_mitigation'])
+        self.check('security_signal', ['sensitive_path_probe'])
         main.send_alert.assert_not_awaited()
-        self.check('security_signal', ['mitigation_burst'])
-        self.check('security_signal', ['mitigation_burst'])
+        self.check('security_signal', ['path_scan'])
+        self.check('security_signal', ['path_scan'])
         self.assertEqual(main.send_alert.await_count, 1)
         self.check('collection_error')
         main.send_recovered.assert_not_awaited()
-        self.check('security_signal', ['mitigation_burst', 'request_volume'])
+        self.check('security_signal', ['path_scan', 'request_volume'])
         self.assertEqual(main.send_alert.await_count, 3)
         self.assertIsNone(asyncio.run(storage.get_unresolved_alert(self.PROBE['name'], 'collection_error')))
-        self.assertIsNotNone(asyncio.run(storage.get_unresolved_alert(self.PROBE['name'], 'mitigation_burst')))
+        self.assertIsNotNone(asyncio.run(storage.get_unresolved_alert(self.PROBE['name'], 'path_scan')))
 
     def test_failed_recovery_retries_before_resolving(self):
         self.check('security_signal', ['request_volume'])

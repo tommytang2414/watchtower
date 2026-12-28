@@ -28,12 +28,11 @@
 {%- set signals = {
   'failure_burst_sources': '同一來源大量失敗登入', 'invalid_user_burst_sources': '同一來源撞唔存在嘅帳戶',
   'distributed_failure_burst': '多個來源一齊撞登入', 'failure_then_success': '多次失敗之後成功登入',
-  'mitigation_burst': '攔截量突然升高', 'request_volume': '請求量突然升高', 'waf_mitigation': '有攔截',
-  'waf_rule_match': '中咗防火牆規則', 'sensitive_path_probe': '有人試敏感路徑',
+  'path_scan': '有人逐個網址試漏洞', 'request_volume': '請求量突然升高', 'sensitive_path_probe': '有人試敏感路徑',
   'scan_partial': '掃描未完整', 'scan_failed': '掃描失敗', 'rules_not_current': '規則未更新',
   'disk_warning': '磁碟空間偏低', 'disk_critical': '磁碟空間嚴重不足', 'disk_trend': '磁碟 24 小時內可能用盡',
   'heartbeat_gap': '收唔到 Mac 資料'} -%}
-{%- set counters = {'failed': '失敗登入', 'successful': '成功登入', 'invalid_users': '唔存在嘅帳戶', 'requests': '請求', 'mitigated': '攔截', 'probe_paths': '敏感路徑'} -%}
+{%- set counters = {'failed': '失敗登入', 'successful': '成功登入', 'invalid_users': '唔存在嘅帳戶', 'requests': '請求', 'refused': '搵唔到或者拒絕', 'probe_paths': '敏感路徑'} -%}
 {%- set now_min = now[11:13]|int * 60 + now[14:16]|int -%}
 
 {%- macro at(iso) -%}{% if iso[:10] != now[:10] %}尋日 {% endif %}{{ iso[11:16] }}{%- endmacro -%}
@@ -65,7 +64,7 @@
     {%- set age = ages[-loop.index] -%}
     {%- set hits = c.matched_keywords or '' -%}
     {%- set s = 'unknown' if c.conclusion in ('collection_error', 'mac_partial') or (c.error_message or '').startswith('check error:') or (c.probe_type == 'github_actions' and not c.conclusion)
-           else 'ok' if c.probe_type == 'web_security' and c.conclusion == 'security_signal' and 'mitigation_burst' not in hits and 'request_volume' not in hits
+           else 'ok' if c.probe_type == 'web_security' and c.conclusion == 'security_signal' and 'path_scan' not in hits and 'request_volume' not in hits
            else 'down' if not c.up or c.content_ok == 0 or (c.response_time_ms or 0) > 5000
            else 'stale' if c.stale else 'ok' -%}
     {%- if runs and runs[-1].s == s and runs[-1].seen - age <= hold -%}

@@ -93,9 +93,10 @@ SECURITY_PROBES = [{
     "alert_on": ["collection_error", "failure_then_success", "failure_burst_sources",
                  "invalid_user_burst_sources", "distributed_failure_burst"],
 }, {
-    "name": "winwin-web-security", "type": "web_security", "target": "Website request and WAF aggregates",
+    "name": "winwin-web-security", "type": "web_security", "target": "Website request counts",
+    "log": "/var/log/caddy/winwin-access.log",
     "interval_minutes": 5, "notifications_enabled": True,
-    "alert_on": ["collection_error", "mitigation_burst", "request_volume"],
+    "alert_on": ["collection_error", "path_scan", "request_volume"],
 }, {
     "name": "devops-scanner", "type": "scanner_health", "target": "Daily Scanner result heartbeat",
     "interval_minutes": 5, "notifications_enabled": True,

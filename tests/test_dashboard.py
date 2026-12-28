@@ -140,10 +140,10 @@ class Dashboard(unittest.TestCase):
             self.assertIn(answer, html)
 
     def test_sporadic_web_signals_never_count_but_a_burst_does(self):
-        quiet = dict(up=0, conclusion='security_signal', matched_keywords='["waf_mitigation", "sensitive_path_probe"]')
+        quiet = dict(up=0, conclusion='security_signal', matched_keywords='["sensitive_path_probe"]')
         self.assertIn('有零星試探，未到警戒線', self.answer({'web': history('web_security', bad=2, **quiet)}, '全部正常'))
-        burst = {**quiet, 'matched_keywords': '["waf_mitigation", "mitigation_burst"]'}
-        self.assertIn('有攔截、攔截量突然升高', self.answer({'web': history('web_security', bad=2, **burst)}, '1 項要睇'))
+        burst = {**quiet, 'matched_keywords': '["sensitive_path_probe", "path_scan"]'}
+        self.assertIn('有人試敏感路徑、有人逐個網址試漏洞', self.answer({'web': history('web_security', bad=2, **burst)}, '1 項要睇'))
 
     def test_names_and_messages_stay_escaped(self):
         nasty = '</script><img src=x onerror=alert(1)>"\'&'

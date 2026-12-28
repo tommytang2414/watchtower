@@ -4,7 +4,7 @@ Owner approved on 28 November 2026 as Scanner improvements 4–6. Production use
 
 ## Signals and lifecycle
 
-`config.SECURITY_PROBES` enables aggregate-only notification for SSH failure bursts, invalid-user bursts, distributed failures and failure-then-success correlation; web notification covers at least 50 mitigation actions or 1,000 requests per existing 30-minute window. Single mitigations, rule matches and sensitive-path requests remain dashboard indicators. Thresholds are investigation triggers, not compromise verdicts.
+`config.SECURITY_PROBES` enables aggregate-only notification for SSH failure bursts, invalid-user bursts, distributed failures and failure-then-success correlation; web notification covers the scan and volume rules in `web-security.md`. Sensitive-path requests remain dashboard indicators. Thresholds are investigation triggers, not compromise verdicts.
 
 `main.alert_states` reconciles each rule separately. Collection errors notify but cannot clear an existing attack indicator. A complete later window can clear an absent rule even while another rule is active. SQLite deduplicates an open rule across rolling windows and restarts. Failed alert/recovery sends retry on subsequent ticks; a recovery is recorded only after the provider accepts it. A cleared observation does not establish incident remediation. Ordinary probes also require positive success evidence before clearing alerts. Historical Scanner `bad_output` alerts clear only after a fresh complete artifact, with the former alert type named in the notification.
 
@@ -12,9 +12,9 @@ New security and daily-result alerts are excluded from the relay AI-triage API. 
 
 ## Daily evidence and health
 
-The existing Windows `WatchtowerWebSecurity` task also projects only run ID, result timestamp, complete/partial/failed, rehearsal flag and rule-review status from Scanner's atomic `latest.json`. It uploads through the existing SSH route; finding content, code, credentials and raw requests are excluded. The VPS `scanner_health` probe requires a relay younger than 15 minutes, a non-rehearsal run younger than 26 hours and a timezone-aware timestamp. Missing/malformed/future evidence fails closed. Partial scans and non-current rules notify separately from a missed run.
+The existing Windows `WatchtowerWebSecurity` task projects only run ID, result timestamp, complete/partial/failed, rehearsal flag and rule-review status from Scanner's atomic `latest.json`. It uploads through the existing SSH route; finding content, code, credentials and raw requests are excluded. The VPS `scanner_health` probe requires a relay younger than 15 minutes, a non-rehearsal run younger than 26 hours and a timezone-aware timestamp. Missing/malformed/future evidence fails closed. Partial scans and non-current rules notify separately from a missed run.
 
-The collector still needs the Windows PC on and its owner logged in. VPS monitoring detects its absence; it does not backfill missed traffic or keep the PC scanning while off. `/health` includes scheduler state and overdue/failed probe pipelines, including unaccepted notifications. HTTP 200 is transport availability only: deployment validation must assert JSON `status == "ok"`. A completely stopped VPS cannot report its own outage; there is no independent external watchdog in this scope.
+The collector still needs the Windows PC on and its owner logged in. VPS monitoring detects its absence; it does not keep the PC scanning while off. `/health` includes scheduler state and overdue/failed probe pipelines, including unaccepted notifications. HTTP 200 is transport availability only: deployment validation must assert JSON `status == "ok"`. A completely stopped VPS cannot report its own outage; there is no independent external watchdog in this scope.
 
 ## Verification and recovery
 

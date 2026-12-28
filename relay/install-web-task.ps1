@@ -1,4 +1,4 @@
-# Owner-authorized aggregate website monitoring; existing login and SSH only.
+# Sends the daily Scanner result to Watchtower over the existing SSH route.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $name = 'WatchtowerWebSecurity'
@@ -11,5 +11,5 @@ $action = New-ScheduledTaskAction -Execute $pythonw -Argument ('-X utf8 -B "' + 
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -Hidden -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 4) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Read-only Vercel request/WAF aggregates to Watchtower; no blocking or notifications.' | Out-Null
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Daily Scanner result to Watchtower.' | Out-Null
 Get-ScheduledTask -TaskName $name | Select-Object TaskName, State

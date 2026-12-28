@@ -8,9 +8,14 @@ Read `CLAUDE.md` and `AI_HANDOFF.md`; follow the shared workflow in `C:/Users/Us
 - Run `python -B -m unittest discover -s tests` in an environment with `requirements.txt` installed. Synthetic tests must not invoke live attacks or real notifications.
 - The public repository must contain no credentials or private infrastructure details. Ignored `evidence/` holds local deployment receipts.
 
-- Website request/WAF collection uses the separate five-minute `WatchtowerWebSecurity` task and `probes/web_security.py`. Read `docs/web-security.md` for scope, privacy, stale/gap behavior and recovery. Actual scope config stays in ignored `data/`; the CLI lock stays under `relay/vercel-cli/`, installed under ignored `tools/`.
+- `probes/web_security.py` counts requests in the website's own access log on the server; read `docs/web-security.md` for its rules and privacy. The Windows task `WatchtowerWebSecurity` only uploads the daily Scanner result.
 
 ## Changelog
+
+### 2026-12-29 — Website attack check follows the website to the server
+
+- The website left Vercel on 27 December, and the check kept reading Vercel's now empty numbers as normal. It now reads the access log on the server, needs no Windows PC, and refuses to judge a silent log.
+- New rules `web-traffic-v2`: `path_scan` replaces `mitigation_burst`, and `request_volume` rises from 1,000 to 3,000. The Vercel collector and its pinned CLI are removed; `docs/web-security.md` names the commit that still has them.
 
 ### 2026-12-02 — Deterministic Mac health monitoring
 
