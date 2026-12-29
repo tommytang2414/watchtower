@@ -270,7 +270,7 @@ sudo journalctl -u watchtower -f
 - GitHub repo: https://github.com/tommytang2414/watchtower
 - VPS service deployed to: `/home/ubuntu/watchtower/monitor/`
 - Port 8080 opened on Lightsail firewall
-- Telegram bot configured: `Tommy's nanobot` (8363136217:AAEJk58sDggPZ1Ibr66pyFbwANkH-RtqlUQ)
+- Telegram bot configured: `Tommy's nanobot` (key revoked on 2026-12-29 and removed from this file)
 - GitHub PAT configured for `winwin-autopost-gha` probe
 - VPS service running at: http://18.139.210.59:8080/
 
