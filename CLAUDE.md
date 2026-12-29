@@ -226,6 +226,7 @@ sudo journalctl -u watchtower -f
 ### 2026-12-30 — TakerLongShort checks turned off
 - The owner stopped the three TakerLongShort services, so `taker-opt`, `taker-og` and `taker-sheet` are commented out in `config.py`. Uncomment and deploy them when the services run again.
 - `taker-sheet` had been in alert since 3 December 15:50 HKT. That alert stays open in the database; the first normal check after a restart closes it.
+- Production deploy: commit `b6eabee`, `deploy.ps1 -CodeOnly`. Backup: `~/watchtower/backups/monitor-code-20261230-000250.tgz`. All 77 tests passed locally and on the server.
 
 ### 2026-12-29 — Website attack check reads the server's own log
 - `winwin-web-security` had reported `requests=0` as normal since the website left Vercel. It now reads Caddy's access log; rules and limits are in `docs/web-security.md`.

@@ -1,8 +1,8 @@
 # AI Handoff
 
-Updated 29 December 2026.
+Updated 30 December 2026.
 
-**Production** runs source `5caabda`, deployed on 29 December with `deploy.ps1 -CodeOnly`. All 15 deployed files match the commit. Rollback: `~/watchtower/backups/monitor-code-20261229-015302.tgz` holds the previous code, `32bf1ad`.
+**Production** runs source `b6eabee`, deployed on 30 December with `deploy.ps1 -CodeOnly`. Rollback: `~/watchtower/backups/monitor-code-20261230-000250.tgz` holds the previous code, `5caabda`. The three TakerLongShort checks are off because the owner stopped those services.
 
 **Website attack check.** `winwin-web-security` now counts the website's own access log on the server, after the site left Vercel. The first live count matched a separate reading. The limit of 50 different refused paths was carried over from blocked requests on Vercel; look again after a week of real traffic. Rules: `docs/web-security.md`. The Windows task `WatchtowerWebSecurity` only uploads the daily Scanner result.
 
