@@ -24,8 +24,8 @@ check asks "did the job leave the evidence a good run leaves?" instead of
 | Job | Where | Mode | Evidence read | Bad output rule |
 |---|---|---|---|---|
 | HSI-ShortSell-git | VPS root cron 12:15/16:15 HKT | Pull (syslog) | `hsi-monitor` lines in `/var/log/syslog{,.1}` (the journal is capped at 50 MB, about 2-4 days): run start, `短倉: N/49`, `Z-Score sheet 更新：DATE` | On an HK trading day: by 13:00 no midday run or N < 47; by 17:00 no afternoon run, N < 47, or data date is not today |
-| TakerLongShort opt/og | VPS systemd | Pull (journal) | last `Running checks` line per unit | none in 2 h |
-| TakerLongShort sheet | VPS systemd | Pull (journal) | last `logged` line | none in 2 h |
+| TakerLongShort opt/og (off since 2026-12-30) | VPS systemd | Pull (journal) | last `Running checks` line per unit | none in 2 h |
+| TakerLongShort sheet (off since 2026-12-30) | VPS systemd | Pull (journal) | last `logged` line | none in 2 h |
 | SmartFlow shadow collectors | VPS cron | Pull (files) | `~/SmartFlow-shadow/logs/*.log` last JSON block | last success older than 2 h (hourly/5-min collectors) or 26 h (daily SFC) |
 | short-alpha Lambda | AWS | Relay | CloudWatch `Full scan done: N watch candidates`, `Price check unavailable` | 0 candidates in every scan for 14 days, no scans in 14 days, or any price-check failure in 4 days (covers weekends) |
 | Mac launchd (5 jobs) | Mac mini | Relay | `launchctl print` last exit / running, stdout log mtime | exit != 0, or log older than schedule + slack |

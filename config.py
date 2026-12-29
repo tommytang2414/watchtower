@@ -63,9 +63,10 @@ OUTPUT_PROBES = [
     # VPS, pulled locally
     _output("hsi-shortsell", "hsi", "VPS cron hsi-monitor (12:15/16:15 HKT)",
             syslog_tag="hsi-monitor", min_stocks=47),
-    _journal("taker-opt", "takerlongshort-opt", "Running checks"),
-    _journal("taker-og", "takerlongshort-og", "Running checks"),
-    _journal("taker-sheet", "takerlongshort-sheet", "logged"),
+    # TakerLongShort was stopped on purpose on 2026-12-30. Put these back when it runs again:
+    # _journal("taker-opt", "takerlongshort-opt", "Running checks"),
+    # _journal("taker-og", "takerlongshort-og", "Running checks"),
+    # _journal("taker-sheet", "takerlongshort-sheet", "logged"),
     _shadow("smartflow-sec-form4", "sec-shadow-form4.log", 2),
     _shadow("smartflow-sec-form144", "sec-shadow-form144.log", 2),
     _shadow("smartflow-congress-house", "congress-house-shadow.log", 2),

@@ -162,7 +162,7 @@ Checks every 15 min that a job left the evidence of a good run. Rules: `probes/o
 | Probe | Evidence | Alerts when |
 |-------|----------|-------------|
 | `hsi-shortsell` | `hsi-monitor` lines in `/var/log/syslog{,.1}` | HK trading day: no run by 13:00/17:00 HKT, under 47 stocks, or close data date not today |
-| `taker-opt`, `taker-og`, `taker-sheet` | systemd journal | no `Running checks` / `logged` line in 2 h |
+| `taker-opt`, `taker-og`, `taker-sheet` (off since 2026-12-30) | systemd journal | no `Running checks` / `logged` line in 2 h |
 | `smartflow-sec-form4`, `-form144`, `-congress-house`, `-sfc-short` | `~/SmartFlow-shadow/logs/*.log` | no successful JSON block in 2 h (SFC 26 h) |
 | `watchtower-relay` | relay JSON | relay older than 2 h, or a source unreachable |
 | `short-alpha-lambda` | relay: CloudWatch | 0 candidates in all scans for 14 days, no scans, or price check unavailable in 4 days |
@@ -222,6 +222,10 @@ sudo journalctl -u watchtower -f
 ---
 
 ## Changelog
+
+### 2026-12-30 — TakerLongShort checks turned off
+- The owner stopped the three TakerLongShort services, so `taker-opt`, `taker-og` and `taker-sheet` are commented out in `config.py`. Uncomment and deploy them when the services run again.
+- `taker-sheet` had been in alert since 3 December 15:50 HKT. That alert stays open in the database; the first normal check after a restart closes it.
 
 ### 2026-12-29 — Website attack check reads the server's own log
 - `winwin-web-security` had reported `requests=0` as normal since the website left Vercel. It now reads Caddy's access log; rules and limits are in `docs/web-security.md`.
