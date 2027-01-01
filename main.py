@@ -260,7 +260,29 @@ async def lifespan(app: FastAPI):
     # Run all probes once at startup
     await run_all_probes()
 
-    yield
+    import_evidence_task = None
+    import_evidence_control = None
+    try:
+        # A private one-shot permit enables this only for an approved startup.
+        if _os.path.lexists(_os.path.join(_os.path.dirname(__file__), ".runtime-import-review")):
+            from pathlib import Path
+            from probes.runtime_import_evidence import CaptureControl, record_once, stop_capture
+
+            import_evidence_control = CaptureControl()
+            import_evidence_task = asyncio.create_task(
+                asyncio.to_thread(record_once, Path(__file__).resolve().parent, import_evidence_control)
+            )
+    except Exception:
+        pass  # Diagnostic startup must not affect the service.
+    try:
+        yield
+    finally:
+        if import_evidence_control is not None:
+            try:
+                if not await stop_capture(import_evidence_control, import_evidence_task):
+                    logger.warning("Watchtower import evidence drain unconfirmed")
+            except Exception:
+                logger.warning("Watchtower import evidence drain unconfirmed")
 
     scheduler.shutdown()
 
